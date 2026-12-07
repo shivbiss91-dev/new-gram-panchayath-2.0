@@ -86,11 +86,16 @@ export const CitizenDashboard: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             Spotted a broken water pipe, dead street light, or road pothole? Report an issue now and help build a safer, cleaner Gram Panchayat.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center gap-3">
             <Link to="/citizen/complaints/new">
               <Button size="sm" variant="primary">
                 <span>File a Grievance Now</span>
                 <ArrowRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
+            <Link to="/citizen/community">
+              <Button size="sm" variant="outline" className="border-cyber-cyan/40 text-cyber-cyan hover:bg-cyber-cyan/10">
+                <span>Confirm Community Issues</span>
               </Button>
             </Link>
           </div>

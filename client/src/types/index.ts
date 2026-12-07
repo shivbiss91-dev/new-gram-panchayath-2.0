@@ -10,6 +10,18 @@ export type ComplaintStatus =
 
 export type ComplaintPriority = 'HIGH' | 'MEDIUM' | 'LOW';
 
+export type CredibilityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface ComplaintCredibility {
+  level: CredibilityLevel;
+  label: string;
+  voteCount: number;
+  hasPhoto: boolean;
+  hasGps: boolean;
+  communityEscalated: boolean;
+  summary: string;
+}
+
 export type ComplaintCategory =
   | 'Road Issues'
   | 'Street Light Problems'
@@ -76,6 +88,10 @@ export interface Complaint {
   };
   statusHistory?: ComplaintStatusHistory[];
   feedback?: Feedback | null;
+  voteCount?: number;
+  userHasVoted?: boolean;
+  isOwnComplaint?: boolean;
+  credibility?: ComplaintCredibility;
 }
 
 export interface NotificationItem {
@@ -108,6 +124,8 @@ export interface AdminDashboardData {
   resolved: number;
   rejected: number;
   totalCitizens: number;
+  totalVotes?: number;
+  communityEscalatedPending?: number;
   resolutionRate: number;
   priorityCounts: {
     HIGH: number;

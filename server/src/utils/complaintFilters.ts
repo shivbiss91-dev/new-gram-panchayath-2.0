@@ -56,7 +56,8 @@ export function expandPriorityFilter(rawPriority?: string): string[] | null {
 
 export function buildComplaintWhere(
   query: ComplaintFilterQuery,
-  baseWhere: Record<string, any> = {}
+  baseWhere: Record<string, any> = {},
+  options: { includeUserSearch?: boolean } = { includeUserSearch: true }
 ): Record<string, any> {
   const where: Record<string, any> = { ...baseWhere };
 
@@ -108,7 +109,7 @@ export function buildComplaintWhere(
 
   if (query.search && query.search.trim() !== '') {
     const q = query.search.trim();
-    where.OR = [
+    const orClauses: Record<string, any>[] = [
       { complaintNumber: { contains: q } },
       { title: { contains: q } },
       { description: { contains: q } },
@@ -116,9 +117,12 @@ export function buildComplaintWhere(
       { category: { contains: q } },
       { assignedDepartment: { contains: q } },
       { assignedStaff: { contains: q } },
-      { user: { name: { contains: q } } },
-      { user: { mobile: { contains: q } } },
     ];
+    if (options.includeUserSearch !== false) {
+      orClauses.push({ user: { name: { contains: q } } });
+      orClauses.push({ user: { mobile: { contains: q } } });
+    }
+    where.OR = orClauses;
   }
 
   return where;

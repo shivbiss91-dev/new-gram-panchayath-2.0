@@ -7,6 +7,7 @@ import { Button } from '../../components/common/Button';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
+import { CredibilityBadge } from '../../components/common/CredibilityBadge';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import { Timeline } from '../../components/common/Timeline';
 
@@ -124,6 +125,13 @@ export const PublicTrackPage: React.FC = () => {
                 <PriorityBadge priority={complaint.priority} size="md" showPriorityWord />
                 <StatusBadge status={complaint.status} size="md" />
                 <CategoryBadge category={complaint.category} />
+                <CredibilityBadge
+                  credibility={complaint.credibility}
+                  voteCount={complaint.voteCount}
+                  imageUrl={complaint.imageUrl}
+                  status={complaint.status}
+                  size="md"
+                />
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-2">
                 {complaint.title}

@@ -153,6 +153,27 @@ export const publicApi = {
       {},
       () => mockService.trackComplaint(complaintNumber)
     ),
+
+  getCommunityComplaints: (
+    params: {
+      search?: string;
+      status?: string;
+      category?: string;
+      sortBy?: 'votes' | 'newest';
+      page?: number;
+      limit?: number;
+    } = {}
+  ) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== '') query.set(key, String(val));
+    });
+    return request<Complaint[]>(
+      `/public/community?${query.toString()}`,
+      {},
+      () => mockService.getCommunityComplaints(params)
+    );
+  },
 };
 
 // 3. Citizen Complaints API
@@ -208,6 +229,31 @@ export const complaintApi = {
       },
       () => mockService.submitFeedback(id, payload)
     ),
+
+  getSimilarComplaints: (params: { category?: string; search?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.category) query.set('category', params.category);
+    if (params.search) query.set('search', params.search);
+    return request<Complaint[]>(
+      `/complaints/similar?${query.toString()}`,
+      {},
+      () => mockService.getSimilarComplaints(params)
+    );
+  },
+
+  toggleVote: (id: string) =>
+    request<{
+      complaintId: string;
+      voted: boolean;
+      voteCount: number;
+      credibility: any;
+    }>(
+      `/complaints/${id}/vote`,
+      {
+        method: 'POST',
+      },
+      () => mockService.toggleVote(id)
+    ),
 };
 
 // 4. Admin API
@@ -227,6 +273,7 @@ export const adminApi = {
       category?: string;
       department?: string;
       dateRange?: string;
+      sortBy?: string;
       page?: number;
       limit?: number;
     } = {}
@@ -347,6 +394,7 @@ export const adminApi = {
       department?: string;
       search?: string;
       dateRange?: string;
+      sortBy?: string;
     } = {}
   ) => {
     const query = new URLSearchParams();
@@ -364,6 +412,7 @@ export const adminApi = {
       department?: string;
       search?: string;
       dateRange?: string;
+      sortBy?: string;
     } = {}
   ) => {
     const triggerDownload = (csvText: string) => {

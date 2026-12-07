@@ -17,6 +17,8 @@ import {
   ArrowDown,
   Image as ImageIcon,
   RotateCcw,
+  Users,
+  ThumbsUp,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { StatCard } from '../../components/common/StatCard';
@@ -58,6 +60,8 @@ export const AdminDashboard: React.FC = () => {
   const highPending = data?.highPriorityPending ?? 0;
   const mediumPending = data?.mediumPriorityPending ?? 0;
   const lowPending = data?.lowPriorityPending ?? 0;
+  const communityEscalated = data?.communityEscalatedPending ?? 0;
+  const totalVotes = data?.totalVotes ?? 0;
   const activeCount = data ? (data.activeComplaints ?? data.assigned + data.inProgress) : 0;
 
   return (
@@ -189,14 +193,26 @@ export const AdminDashboard: React.FC = () => {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Priority Breakdown & Combined Triage Shortcuts
               </h2>
-              <Link
-                to="/admin/complaints?priority=HIGH&status=PENDING"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full border border-red-200 transition-colors"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>High Priority + Pending ({highPending})</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to="/admin/complaints?status=PENDING&sortBy=votes"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-full border border-emerald-200 transition-colors"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>
+                    Community Verified Pending ({communityEscalated} &bull; {totalVotes} total votes)
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  to="/admin/complaints?priority=HIGH&status=PENDING"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full border border-red-200 transition-colors"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>High Priority + Pending ({highPending})</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -399,6 +415,7 @@ export const AdminDashboard: React.FC = () => {
                 <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-3">Complaint ID</th>
                   <th className="py-3 px-3">Priority</th>
+                  <th className="py-3 px-3">Votes</th>
                   <th className="py-3 px-3">Category</th>
                   <th className="py-3 px-3">Issue Title</th>
                   <th className="py-3 px-3">Citizen Contact</th>
@@ -415,6 +432,12 @@ export const AdminDashboard: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <PriorityBadge priority={c.priority} size="sm" />
+                    </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+                        <ThumbsUp className="w-3 h-3 text-cyber-blue" />
+                        {c.voteCount ?? 0}
+                      </span>
                     </td>
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <CategoryBadge category={c.category} size="sm" />

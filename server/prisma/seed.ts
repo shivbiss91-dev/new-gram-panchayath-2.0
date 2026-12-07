@@ -9,6 +9,7 @@ async function main() {
   // Clean existing records in sequence
   await prisma.feedback.deleteMany();
   await prisma.notification.deleteMany();
+  await prisma.complaintVote.deleteMany();
   await prisma.complaintStatusHistory.deleteMany();
   await prisma.complaint.deleteMany();
   await prisma.user.deleteMany();
@@ -70,6 +71,62 @@ async function main() {
       mobile: '9856789012',
       passwordHash: citizenPasswordHash,
       address: 'Temple Street, Ward 1',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Kavita Joshi',
+      email: 'kavita.joshi@example.com',
+      mobile: '9867890123',
+      passwordHash: citizenPasswordHash,
+      address: 'School Road, Ward 4',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Sandeep Kulkarni',
+      email: 'sandeep.kulkarni@example.com',
+      mobile: '9878901234',
+      passwordHash: citizenPasswordHash,
+      address: 'Gandhi Chowk, Ward 2',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Meera Pawar',
+      email: 'meera.pawar@example.com',
+      mobile: '9889012345',
+      passwordHash: citizenPasswordHash,
+      address: 'North Lane, Ward 3',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Nitin Jadhav',
+      email: 'nitin.jadhav@example.com',
+      mobile: '9890123456',
+      passwordHash: citizenPasswordHash,
+      address: 'Market Yard, Ward 5',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Asha Bhosale',
+      email: 'asha.bhosale@example.com',
+      mobile: '9811223344',
+      passwordHash: citizenPasswordHash,
+      address: 'Bus Stand Road, Ward 1',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Prakash Shinde',
+      email: 'prakash.shinde@example.com',
+      mobile: '9822334455',
+      passwordHash: citizenPasswordHash,
+      address: 'Panchayat Colony, Ward 4',
+      role: 'CITIZEN',
+    },
+    {
+      name: 'Rekha Chavan',
+      email: 'rekha.chavan@example.com',
+      mobile: '9833445566',
+      passwordHash: citizenPasswordHash,
+      address: 'Canal Cross, Ward 3',
       role: 'CITIZEN',
     },
   ];
@@ -948,6 +1005,8 @@ async function main() {
     },
   ];
 
+  const createdComplaints: { id: string; complaintNumber: string; userId: string; priority: string; status: string }[] = [];
+
   for (const c of complaintsList) {
     const citizen = createdCitizens[c.userIndex];
     const createdComplaint = await prisma.complaint.create({
@@ -969,6 +1028,7 @@ async function main() {
         resolvedAt: c.resolvedAt,
       },
     });
+    createdComplaints.push(createdComplaint);
 
     // Create history records
     for (const h of c.histories) {
@@ -1010,6 +1070,47 @@ async function main() {
 
     console.log(`✅ Seeded complaint ${c.complaintNumber} (${c.priority} | ${c.category} - ${c.status})`);
   }
+
+  // 4. Seed Community Confirmation Votes (never self-voting)
+  const targetVotesByNumber: Record<string, number> = {
+    'GP-2026-0017': 9, // High-visibility road damage near school
+    'GP-2026-0007': 8, // Contaminated tap water supply
+    'GP-2026-0004': 7, // Overflowing drain near school
+    'GP-2026-0003': 6, // Pipeline fracture
+    'GP-2026-0001': 7, // Main market potholes
+    'GP-2026-0008': 6, // Live electric pole hazard
+    'GP-2026-0012': 5, // Pending urgent community issue
+    'GP-2026-0018': 5,
+  };
+
+  let totalVotesSeeded = 0;
+  for (let i = 0; i < createdComplaints.length; i++) {
+    const comp = createdComplaints[i];
+    let desiredVotes = targetVotesByNumber[comp.complaintNumber];
+    if (desiredVotes === undefined) {
+      if (comp.status === 'REJECTED') {
+        desiredVotes = 0;
+      } else if (comp.priority === 'HIGH') {
+        desiredVotes = 4;
+      } else if (comp.priority === 'MEDIUM') {
+        desiredVotes = (i % 3) + 1; // 1..3
+      } else {
+        desiredVotes = i % 2; // 0..1
+      }
+    }
+
+    const voters = createdCitizens.filter((u) => u.id !== comp.userId).slice(0, desiredVotes);
+    for (const voter of voters) {
+      await prisma.complaintVote.create({
+        data: {
+          complaintId: comp.id,
+          userId: voter.id,
+        },
+      });
+      totalVotesSeeded++;
+    }
+  }
+  console.log(`✅ Seeded ${totalVotesSeeded} community verification votes across complaints`);
 
   console.log('🎉 Database seeding completed successfully!');
 }

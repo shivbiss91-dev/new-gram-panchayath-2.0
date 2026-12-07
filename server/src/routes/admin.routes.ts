@@ -10,6 +10,7 @@ import {
   COMPLAINT_PRIORITIES,
 } from '../validators/schemas';
 import { buildComplaintWhere } from '../utils/complaintFilters';
+import { attachVoteMetadata, computeComplaintCredibility } from '../utils/complaintCredibility';
 
 const router = Router();
 
@@ -34,7 +35,9 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
       highPriorityPending,
       mediumPriorityPending,
       lowPriorityPending,
-      recentComplaints,
+      pendingWithVotes,
+      totalVotes,
+      rawRecentComplaints,
       totalCitizens,
     ] = await Promise.all([
       prisma.complaint.count(),
@@ -57,10 +60,16 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
         where: { priority: 'LOW', status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } },
       }),
       prisma.complaint.findMany({
+        where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } },
+        select: { id: true, _count: { select: { votes: true } } },
+      }),
+      prisma.complaintVote.count(),
+      prisma.complaint.findMany({
         take: 6,
         orderBy: { submittedAt: 'desc' },
         include: {
           user: { select: { name: true, mobile: true } },
+          _count: { select: { votes: true } },
         },
       }),
       prisma.user.count({ where: { role: 'CITIZEN' } }),
@@ -69,6 +78,8 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
     const pendingReview = submitted + underReview;
     const activeComplaints = assigned + inProgress;
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
+    const communityEscalatedPending = pendingWithVotes.filter((c) => c._count.votes >= 5).length;
+    const recentComplaints = rawRecentComplaints.map((c) => attachVoteMetadata(c));
 
     res.json({
       success: true,
@@ -83,6 +94,8 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
         resolved,
         rejected,
         totalCitizens,
+        totalVotes,
+        communityEscalatedPending,
         resolutionRate,
         priorityCounts: {
           HIGH: highPriority,
@@ -111,6 +124,7 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
       category,
       department,
       dateRange,
+      sortBy = 'newest',
       page = '1',
       limit = '10',
     } = req.query as Record<string, string>;
@@ -128,16 +142,24 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
       dateRange,
     });
 
-    const [total, complaints] = await Promise.all([
+    const orderBy =
+      sortBy === 'votes'
+        ? [{ votes: { _count: 'desc' as const } }, { submittedAt: 'desc' as const }]
+        : [{ submittedAt: 'desc' as const }];
+
+    const [total, rawComplaints] = await Promise.all([
       prisma.complaint.count({ where }),
       prisma.complaint.findMany({
         where,
-        orderBy: { submittedAt: 'desc' },
+        orderBy,
         skip,
         take,
         include: {
           user: {
             select: { id: true, name: true, email: true, mobile: true, address: true },
+          },
+          _count: {
+            select: { votes: true },
           },
           feedback: {
             select: { rating: true, comment: true },
@@ -145,6 +167,8 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
         },
       }),
     ]);
+
+    const complaints = rawComplaints.map((c) => attachVoteMetadata(c));
 
     res.json({
       success: true,
@@ -171,6 +195,9 @@ router.get('/complaints/:id', async (req: AuthenticatedRequest, res: Response): 
         user: {
           select: { id: true, name: true, email: true, mobile: true, address: true },
         },
+        _count: {
+          select: { votes: true },
+        },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
         },
@@ -185,7 +212,7 @@ router.get('/complaints/:id', async (req: AuthenticatedRequest, res: Response): 
 
     res.json({
       success: true,
-      data: complaint,
+      data: attachVoteMetadata(complaint),
     });
   } catch (error) {
     console.error('Admin get complaint detail error:', error);
@@ -681,7 +708,7 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response): Promise
 // GET /api/admin/reports/export - Export complaints to CSV
 router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { category, status, priority, department, search, dateRange } = req.query as Record<string, string>;
+    const { category, status, priority, department, search, dateRange, sortBy } = req.query as Record<string, string>;
     const where = buildComplaintWhere({
       category,
       status,
@@ -691,11 +718,17 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
       dateRange,
     });
 
+    const orderBy =
+      sortBy === 'votes'
+        ? [{ votes: { _count: 'desc' as const } }, { submittedAt: 'desc' as const }]
+        : [{ submittedAt: 'desc' as const }];
+
     const complaints = await prisma.complaint.findMany({
       where,
-      orderBy: { submittedAt: 'desc' },
+      orderBy,
       include: {
         user: { select: { name: true, mobile: true, email: true } },
+        _count: { select: { votes: true } },
       },
     });
 
@@ -709,6 +742,8 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
     const headers = [
       'Complaint ID',
       'Priority',
+      'Citizen Votes',
+      'Credibility',
       'Category',
       'Title',
       'Description',
@@ -731,10 +766,20 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
           (1000 * 60 * 60 * 24)
         ).toFixed(1);
       }
+      const voteCount = c._count?.votes ?? 0;
+      const credibility = computeComplaintCredibility({
+        voteCount,
+        imageUrl: c.imageUrl,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        status: c.status,
+      });
 
       return [
         escapeCsv(c.complaintNumber),
         escapeCsv(c.priority || 'MEDIUM'),
+        escapeCsv(voteCount),
+        escapeCsv(credibility.label),
         escapeCsv(c.category),
         escapeCsv(c.title),
         escapeCsv(c.description),

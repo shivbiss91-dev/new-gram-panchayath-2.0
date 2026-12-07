@@ -6,6 +6,7 @@ import { generateComplaintNumber } from '../utils/complaintId';
 import { AuthenticatedRequest } from '../types';
 import { complaintCreateSchema, feedbackSchema } from '../validators/schemas';
 import { buildComplaintWhere } from '../utils/complaintFilters';
+import { attachVoteMetadata, computeComplaintCredibility } from '../utils/complaintCredibility';
 
 const router = Router();
 
@@ -38,7 +39,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
       { userId: req.user.id }
     );
 
-    const [total, complaints] = await Promise.all([
+    const [total, rawComplaints] = await Promise.all([
       prisma.complaint.count({ where }),
       prisma.complaint.findMany({
         where,
@@ -46,12 +47,17 @@ router.get('/', async (req: AuthenticatedRequest, res: Response): Promise<void> 
         skip,
         take,
         include: {
+          _count: {
+            select: { votes: true },
+          },
           feedback: {
             select: { rating: true, comment: true },
           },
         },
       }),
     ]);
+
+    const complaints = rawComplaints.map((c) => attachVoteMetadata(c, req.user!.id));
 
     res.json({
       success: true,
@@ -89,7 +95,9 @@ router.post(
         return;
       }
 
-      const { category, title, description, location, priority, latitude, longitude } = parsed.data;
+      const { category, title, description, location, latitude, longitude } = parsed.data;
+      // Priority is exclusively assigned/updated by Gram Panchayat administrators
+      const initialPriority = 'MEDIUM';
 
       const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
       const complaintNumber = await generateComplaintNumber();
@@ -106,7 +114,7 @@ router.post(
             latitude: latitude !== undefined ? latitude : null,
             longitude: longitude !== undefined ? longitude : null,
             imageUrl,
-            priority,
+            priority: initialPriority,
             status: 'SUBMITTED',
           },
         });
@@ -116,7 +124,7 @@ router.post(
           data: {
             complaintId: created.id,
             status: 'SUBMITTED',
-            remarks: 'Complaint registered by citizen on the portal.',
+            remarks: 'Complaint registered by citizen on the portal. Priority will be triaged by the Panchayat Admin.',
             changedBy: req.user!.name,
           },
         });
@@ -137,7 +145,7 @@ router.post(
       res.status(201).json({
         success: true,
         message: 'Complaint submitted successfully.',
-        data: complaint,
+        data: attachVoteMetadata({ ...complaint, voteCount: 0 }, req.user.id),
       });
     } catch (error) {
       console.error('Submit complaint error:', error);
@@ -148,6 +156,179 @@ router.post(
     }
   }
 );
+
+// GET /api/complaints/similar - Find similar open complaints to prevent duplicates & encourage confirmation votes
+router.get('/similar', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+
+    const { category, search } = req.query as Record<string, string>;
+    const openStatuses = ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'IN_PROGRESS'];
+
+    const where: Record<string, any> = {
+      status: { in: openStatuses },
+      ...(category && category !== 'ALL' ? { category } : {}),
+    };
+
+    if (search && search.trim().length >= 3) {
+      const stopWords = new Set(['near', 'the', 'and', 'for', 'with', 'road', 'ward', 'issue', 'problem']);
+      const keywords = search
+        .trim()
+        .split(/\s+/)
+        .map((w) => w.replace(/[^a-zA-Z0-9]/g, ''))
+        .filter((w) => w.length >= 3 && !stopWords.has(w.toLowerCase()))
+        .slice(0, 4);
+
+      if (keywords.length > 0) {
+        where.OR = keywords.flatMap((kw) => [
+          { title: { contains: kw } },
+          { location: { contains: kw } },
+          { description: { contains: kw } },
+        ]);
+      }
+    }
+
+    const rawMatches = await prisma.complaint.findMany({
+      where,
+      take: 3,
+      orderBy: [{ votes: { _count: 'desc' } }, { submittedAt: 'desc' }],
+      select: {
+        id: true,
+        complaintNumber: true,
+        userId: true,
+        category: true,
+        title: true,
+        location: true,
+        imageUrl: true,
+        latitude: true,
+        longitude: true,
+        priority: true,
+        status: true,
+        submittedAt: true,
+        _count: { select: { votes: true } },
+        votes: {
+          where: { userId: req.user.id },
+          select: { id: true },
+        },
+      },
+    });
+
+    const matches = rawMatches.map((c) => {
+      const enriched = attachVoteMetadata(c, req.user!.id);
+      const { userId: _hidden, ...publicSafe } = enriched;
+      return publicSafe;
+    });
+
+    res.json({
+      success: true,
+      data: matches,
+    });
+  } catch (error) {
+    console.error('Similar complaints lookup error:', error);
+    res.status(500).json({ success: false, message: 'Failed to check similar complaints.' });
+  }
+});
+
+// POST /api/complaints/:id/vote - Toggle citizen confirmation vote on a complaint
+router.post('/:id/vote', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+
+    if (req.user.role !== 'CITIZEN') {
+      res.status(403).json({
+        success: false,
+        message: 'Only registered citizens can submit community confirmation votes.',
+      });
+      return;
+    }
+
+    const complaint = await prisma.complaint.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!complaint) {
+      res.status(404).json({ success: false, message: 'Complaint not found.' });
+      return;
+    }
+
+    if (complaint.userId === req.user.id) {
+      res.status(400).json({
+        success: false,
+        message: 'You cannot vote on your own complaint; fellow citizens confirm it.',
+      });
+      return;
+    }
+
+    if (complaint.status === 'RESOLVED' || complaint.status === 'REJECTED') {
+      res.status(400).json({
+        success: false,
+        message: 'Community voting is closed for resolved or rejected complaints.',
+      });
+      return;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.complaintVote.findUnique({
+        where: {
+          complaintId_userId: {
+            complaintId: complaint.id,
+            userId: req.user!.id,
+          },
+        },
+      });
+
+      let voted = false;
+      if (existing) {
+        await tx.complaintVote.delete({ where: { id: existing.id } });
+        voted = false;
+      } else {
+        await tx.complaintVote.create({
+          data: {
+            complaintId: complaint.id,
+            userId: req.user!.id,
+          },
+        });
+        voted = true;
+      }
+
+      const voteCount = await tx.complaintVote.count({
+        where: { complaintId: complaint.id },
+      });
+
+      return { voted, voteCount };
+    });
+
+    const credibility = computeComplaintCredibility({
+      voteCount: result.voteCount,
+      imageUrl: complaint.imageUrl,
+      latitude: complaint.latitude,
+      longitude: complaint.longitude,
+      status: complaint.status,
+    });
+
+    res.json({
+      success: true,
+      message: result.voted
+        ? 'Thank you! Your confirmation vote has been recorded.'
+        : 'Your confirmation vote has been removed.',
+      data: {
+        complaintId: complaint.id,
+        voted: result.voted,
+        voteCount: result.voteCount,
+        credibility,
+      },
+    });
+  } catch (error) {
+    console.error('Toggle vote error:', error);
+    res.status(500).json({ success: false, message: 'Failed to update confirmation vote.' });
+  }
+});
 
 // GET /api/complaints/:id - View complaint details
 router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -160,6 +341,13 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
     const complaint = await prisma.complaint.findUnique({
       where: { id: req.params.id },
       include: {
+        _count: {
+          select: { votes: true },
+        },
+        votes: {
+          where: { userId: req.user.id },
+          select: { id: true },
+        },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
         },
@@ -192,7 +380,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<voi
 
     res.json({
       success: true,
-      data: complaint,
+      data: attachVoteMetadata(complaint, req.user.id),
     });
   } catch (error) {
     console.error('Get complaint detail error:', error);

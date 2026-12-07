@@ -20,11 +20,14 @@ import {
   CheckCircle2,
   RotateCcw,
   Flag,
+  ThumbsUp,
+  Users,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { PriorityBadge, normalizePriority } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
+import { CredibilityBadge } from '../../components/common/CredibilityBadge';
 import { Timeline } from '../../components/common/Timeline';
 import { DetailSkeleton } from '../../components/common/SkeletonLoader';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
@@ -494,6 +497,75 @@ export const AdminComplaintDetail: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Community Verification & Genuineness Signals */}
+        <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-200/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-emerald-700" />
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Community Verification &amp; Genuineness Signals
+              </h3>
+            </div>
+            <CredibilityBadge
+              credibility={complaint.credibility}
+              voteCount={complaint.voteCount}
+              imageUrl={complaint.imageUrl}
+              latitude={complaint.latitude}
+              longitude={complaint.longitude}
+              status={complaint.status}
+              size="md"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
+              <ThumbsUp className="w-4 h-4 text-cyber-blue flex-shrink-0" />
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  Citizen Confirmations
+                </span>
+                <span className="font-extrabold text-slate-900">
+                  {complaint.voteCount ?? 0} {(complaint.voteCount ?? 0) === 1 ? 'villager confirmed' : 'villagers confirmed'}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
+              <ImageIcon className={`w-4 h-4 flex-shrink-0 ${resolvedImageUrl ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  Visual Proof
+                </span>
+                <span className="font-bold text-slate-800">
+                  {resolvedImageUrl ? 'Photo Evidence Attached' : 'No Photo Provided'}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
+              <MapPin className={`w-4 h-4 flex-shrink-0 ${complaint.latitude && complaint.longitude ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  GPS Verification
+                </span>
+                <span className="font-bold text-slate-800">
+                  {complaint.latitude && complaint.longitude
+                    ? `${complaint.latitude.toFixed(4)}, ${complaint.longitude.toFixed(4)}`
+                    : 'Landmark Text Only'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-600">
+            {(complaint.voteCount ?? 0) >= 5
+              ? 'High community consensus confirms this issue affects multiple villagers — consider triaging as High Priority and assigning promptly.'
+              : (complaint.voteCount ?? 0) >= 2 || resolvedImageUrl
+              ? 'Partial corroboration present. Review site photo and location details before setting final priority.'
+              : 'No additional citizen confirmations yet. This could still be a localized emergency — verify via field check or citizen contact before rejecting or escalating.'}
+          </p>
+        </div>
 
         {/* Priority Management Control */}
         <form

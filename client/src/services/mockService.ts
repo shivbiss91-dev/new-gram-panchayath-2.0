@@ -7,13 +7,15 @@ import {
   AdminDashboardData,
   ComplaintStatus,
 } from '../types';
-import { INITIAL_USERS, INITIAL_COMPLAINTS, INITIAL_NOTIFICATIONS } from './mockData';
+import { INITIAL_USERS, INITIAL_COMPLAINTS, INITIAL_NOTIFICATIONS, INITIAL_VOTES } from './mockData';
 import { normalizePriority } from '../components/common/PriorityBadge';
+import { computeComplaintCredibility } from '../utils/credibility';
 
 const STORAGE_USERS = 'gp_mock_users';
 const STORAGE_COMPLAINTS = 'gp_mock_complaints_v2';
 const LEGACY_STORAGE_COMPLAINTS = 'gp_mock_complaints';
 const STORAGE_NOTIFICATIONS = 'gp_mock_notifications';
+const STORAGE_VOTES = 'gp_mock_votes_v1';
 const STORAGE_CURRENT_USER = 'gp_mock_current_user';
 
 function getStored<T>(key: string, fallback: T): T {
@@ -66,9 +68,44 @@ export function initMockStorage() {
   if (!localStorage.getItem(STORAGE_NOTIFICATIONS)) {
     setStored(STORAGE_NOTIFICATIONS, INITIAL_NOTIFICATIONS);
   }
+  if (!localStorage.getItem(STORAGE_VOTES)) {
+    setStored(STORAGE_VOTES, INITIAL_VOTES);
+  }
 }
 
 initMockStorage();
+
+function getVotesMap(): Record<string, string[]> {
+  return getStored<Record<string, string[]>>(STORAGE_VOTES, INITIAL_VOTES);
+}
+
+function enrichComplaint(c: Complaint, currentUserId?: string): Complaint {
+  const votesMap = getVotesMap();
+  const voters = votesMap[c.id] || [];
+  const voteCount = voters.length;
+  return {
+    ...c,
+    voteCount,
+    userHasVoted: currentUserId ? voters.includes(currentUserId) : false,
+    isOwnComplaint: currentUserId ? c.userId === currentUserId : false,
+    credibility: computeComplaintCredibility({
+      voteCount,
+      imageUrl: c.imageUrl,
+      latitude: c.latitude,
+      longitude: c.longitude,
+      status: c.status,
+    }),
+  };
+}
+
+function getActiveUserFromStorage(): User | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_CURRENT_USER);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function getUsers(): (User & { password?: string })[] {
   return getStored(STORAGE_USERS, INITIAL_USERS);
@@ -289,7 +326,137 @@ export const mockService = {
 
     return {
       success: true,
-      data: c,
+      data: enrichComplaint(c),
+    };
+  },
+
+  getCommunityComplaints: async (params: any = {}) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    let list = getComplaints().map((c) => enrichComplaint(c, activeUser?.id));
+
+    if (!params.status || params.status === 'ALL') {
+      list = list.filter((c) => c.status !== 'REJECTED');
+    } else if (params.status === 'OPEN') {
+      list = list.filter((c) => c.status !== 'RESOLVED' && c.status !== 'REJECTED');
+    }
+
+    const filtered = applyComplaintFilters(
+      list,
+      params.status === 'OPEN' ? { ...params, status: 'PENDING,ACTIVE' } : params
+    );
+
+    if (params.sortBy === 'newest') {
+      filtered.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+    } else {
+      filtered.sort(
+        (a, b) =>
+          (b.voteCount ?? 0) - (a.voteCount ?? 0) ||
+          new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+      );
+    }
+
+    const page = Math.max(1, Number(params.page) || 1);
+    const limit = Math.max(1, Number(params.limit) || 12);
+    const paginated = filtered.slice((page - 1) * limit, page * limit);
+
+    return {
+      success: true,
+      data: paginated,
+      pagination: {
+        total: filtered.length,
+        page,
+        limit,
+        totalPages: Math.ceil(filtered.length / limit) || 1,
+      },
+    };
+  },
+
+  getSimilarComplaints: async (params: { category?: string; search?: string } = {}) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    let list = getComplaints()
+      .filter((c) => !['RESOLVED', 'REJECTED'].includes(c.status))
+      .map((c) => enrichComplaint(c, activeUser?.id));
+
+    if (params.category && params.category !== 'ALL') {
+      list = list.filter((c) => c.category === params.category);
+    }
+
+    if (params.search && params.search.trim().length >= 3) {
+      const stopWords = new Set(['near', 'the', 'and', 'for', 'with', 'road', 'ward', 'issue', 'problem']);
+      const keywords = params.search
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .map((w) => w.replace(/[^a-z0-9]/g, ''))
+        .filter((w) => w.length >= 3 && !stopWords.has(w));
+      if (keywords.length > 0) {
+        list = list.filter((c) =>
+          keywords.some(
+            (kw) =>
+              c.title.toLowerCase().includes(kw) ||
+              c.location.toLowerCase().includes(kw) ||
+              c.description.toLowerCase().includes(kw)
+          )
+        );
+      }
+    }
+
+    list.sort((a, b) => (b.voteCount ?? 0) - (a.voteCount ?? 0));
+    return {
+      success: true,
+      data: list.slice(0, 3),
+    };
+  },
+
+  toggleVote: async (id: string) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser) throw new Error('Please log in as a citizen to confirm issues.');
+    if (activeUser.role !== 'CITIZEN') {
+      throw new Error('Only registered citizens can submit community confirmation votes.');
+    }
+
+    const list = getComplaints();
+    const c = list.find((item) => item.id === id || item.complaintNumber === id);
+    if (!c) throw new Error('Complaint not found');
+    if (c.userId === activeUser.id) {
+      throw new Error('You cannot vote on your own complaint; fellow citizens confirm it.');
+    }
+    if (c.status === 'RESOLVED' || c.status === 'REJECTED') {
+      throw new Error('Community voting is closed for resolved or rejected complaints.');
+    }
+
+    const votesMap = getVotesMap();
+    const currentVoters = votesMap[c.id] || [];
+    const alreadyVoted = currentVoters.includes(activeUser.id);
+    const updatedVoters = alreadyVoted
+      ? currentVoters.filter((uid) => uid !== activeUser.id)
+      : [...currentVoters, activeUser.id];
+    votesMap[c.id] = updatedVoters;
+    setStored(STORAGE_VOTES, votesMap);
+
+    const voteCount = updatedVoters.length;
+    const credibility = computeComplaintCredibility({
+      voteCount,
+      imageUrl: c.imageUrl,
+      latitude: c.latitude,
+      longitude: c.longitude,
+      status: c.status,
+    });
+
+    return {
+      success: true,
+      message: alreadyVoted
+        ? 'Your confirmation vote has been removed.'
+        : 'Thank you! Your confirmation vote has been recorded.',
+      data: {
+        complaintId: c.id,
+        voted: !alreadyVoted,
+        voteCount,
+        credibility,
+      },
     };
   },
 
@@ -303,7 +470,7 @@ export const mockService = {
       list = list.filter((c) => c.userId === currentUserId || c.user?.email === profile.data?.email);
     }
 
-    const filtered = applyComplaintFilters(list, params);
+    const filtered = applyComplaintFilters(list, params).map((c) => enrichComplaint(c, currentUserId));
     const page = Math.max(1, Number(params.page) || 1);
     const limit = Math.max(1, Number(params.limit) || 10);
     const paginated = filtered.slice((page - 1) * limit, page * limit);
@@ -322,10 +489,11 @@ export const mockService = {
 
   getComplaintById: async (id: string) => {
     initMockStorage();
+    const activeUser = getActiveUserFromStorage();
     const list = getComplaints();
     const c = list.find((item) => item.id === id || item.complaintNumber === id);
     if (!c) throw new Error('Complaint not found');
-    return { success: true, data: c };
+    return { success: true, data: enrichComplaint(c, activeUser?.id) };
   },
 
   createComplaint: async (formData: FormData) => {
@@ -346,7 +514,8 @@ export const mockService = {
     const category = (formData.get('category') as any) || 'Other';
     const description = (formData.get('description') as string) || '';
     const location = (formData.get('location') as string) || 'Ward Area';
-    const priority = normalizePriority((formData.get('priority') as string) || 'MEDIUM');
+    // Priority is exclusively set by Admin triage; citizen submissions start at MEDIUM
+    const priority: ComplaintPriority = 'MEDIUM';
     const latitude = formData.get('latitude') ? Number(formData.get('latitude')) : 18.5204;
     const longitude = formData.get('longitude') ? Number(formData.get('longitude')) : 73.8567;
     const rawFile = formData.get('image');
@@ -424,7 +593,7 @@ export const mockService = {
   // Admin APIs
   getAdminDashboard: async (): Promise<{ success: boolean; data: AdminDashboardData }> => {
     initMockStorage();
-    const list = getComplaints();
+    const list = getComplaints().map((c) => enrichComplaint(c));
     const users = getUsers();
     const total = list.length;
     const submitted = list.filter((c) => c.status === 'SUBMITTED').length;
@@ -446,6 +615,10 @@ export const mockService = {
     const highPriorityPending = list.filter((c) => c.priority === 'HIGH' && isPending(c)).length;
     const mediumPriorityPending = list.filter((c) => c.priority === 'MEDIUM' && isPending(c)).length;
     const lowPriorityPending = list.filter((c) => c.priority === 'LOW' && isPending(c)).length;
+    const totalVotes = list.reduce((sum, c) => sum + (c.voteCount ?? 0), 0);
+    const communityEscalatedPending = list.filter(
+      (c) => isPending(c) && (c.voteCount ?? 0) >= 5
+    ).length;
 
     const totalCitizens = users.filter((u) => u.role === 'CITIZEN').length;
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
@@ -463,6 +636,8 @@ export const mockService = {
         resolved,
         rejected,
         totalCitizens,
+        totalVotes,
+        communityEscalatedPending,
         resolutionRate,
         priorityCounts,
         highPriorityPending,
@@ -475,7 +650,14 @@ export const mockService = {
 
   getAdminComplaints: async (params: any = {}) => {
     initMockStorage();
-    const filtered = applyComplaintFilters(getComplaints(), params);
+    const filtered = applyComplaintFilters(getComplaints(), params).map((c) => enrichComplaint(c));
+    if (params.sortBy === 'votes') {
+      filtered.sort(
+        (a, b) =>
+          (b.voteCount ?? 0) - (a.voteCount ?? 0) ||
+          new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+      );
+    }
     const page = Math.max(1, Number(params.page) || 1);
     const limit = Math.max(1, Number(params.limit) || 10);
     const paginated = filtered.slice((page - 1) * limit, page * limit);
@@ -730,7 +912,10 @@ export const mockService = {
 
   exportCsv: async (params: any = {}): Promise<string> => {
     initMockStorage();
-    const complaints = applyComplaintFilters(getComplaints(), params);
+    const complaints = applyComplaintFilters(getComplaints(), params).map((c) => enrichComplaint(c));
+    if (params.sortBy === 'votes') {
+      complaints.sort((a, b) => (b.voteCount ?? 0) - (a.voteCount ?? 0));
+    }
 
     const escapeCsv = (field: any) => {
       if (field === null || field === undefined) return '""';
@@ -740,6 +925,8 @@ export const mockService = {
     const headers = [
       'Complaint ID',
       'Priority',
+      'Citizen Votes',
+      'Credibility',
       'Category',
       'Title',
       'Description',
@@ -765,6 +952,8 @@ export const mockService = {
       return [
         escapeCsv(c.complaintNumber),
         escapeCsv(c.priority || 'MEDIUM'),
+        escapeCsv(c.voteCount ?? 0),
+        escapeCsv(c.credibility?.label || 'Needs Field Check'),
         escapeCsv(c.category),
         escapeCsv(c.title),
         escapeCsv(c.description),

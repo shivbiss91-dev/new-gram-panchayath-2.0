@@ -12,6 +12,7 @@ import { LandingPage } from './pages/public/LandingPage';
 import { AboutPage } from './pages/public/AboutPage';
 import { ServicesPage } from './pages/public/ServicesPage';
 import { PublicTrackPage } from './pages/public/PublicTrackPage';
+import { CommunityIssuesPage } from './pages/public/CommunityIssuesPage';
 import { LoginPage } from './pages/public/LoginPage';
 import { RegisterPage } from './pages/public/RegisterPage';
 import { AdminLoginPage } from './pages/public/AdminLoginPage';
@@ -46,6 +47,7 @@ export function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/services" element={<ServicesPage />} />
+              <Route path="/community" element={<CommunityIssuesPage />} />
               <Route path="/track" element={<PublicTrackPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
@@ -58,6 +60,7 @@ export function App() {
               <Route path="/citizen/complaints" element={<MyComplaintsPage />} />
               <Route path="/citizen/complaints/new" element={<SubmitComplaintPage />} />
               <Route path="/citizen/complaints/:id" element={<CitizenComplaintDetail />} />
+              <Route path="/citizen/community" element={<CommunityIssuesPage />} />
               <Route path="/citizen/track" element={<CitizenTrackPage />} />
               <Route path="/citizen/profile" element={<CitizenProfilePage />} />
               <Route path="/citizen/notifications" element={<CitizenNotificationsPage />} />

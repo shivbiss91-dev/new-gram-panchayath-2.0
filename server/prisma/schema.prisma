@@ -19,6 +19,7 @@ model User {
   updatedAt    DateTime       @updatedAt
 
   complaints    Complaint[]
+  votes         ComplaintVote[]
   notifications Notification[]
   feedback      Feedback[]
 
@@ -45,6 +46,7 @@ model Complaint {
   resolvedAt         DateTime?
 
   user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes         ComplaintVote[]
   statusHistory ComplaintStatusHistory[]
   notifications Notification[]
   feedback      Feedback?
@@ -55,6 +57,21 @@ model Complaint {
   @@index([category])
   @@index([submittedAt])
   @@map("complaints")
+}
+
+model ComplaintVote {
+  id          String    @id @default(uuid())
+  complaintId String
+  userId      String
+  createdAt   DateTime  @default(now())
+
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([complaintId, userId])
+  @@index([complaintId])
+  @@index([userId])
+  @@map("complaint_votes")
 }
 
 model ComplaintStatusHistory {

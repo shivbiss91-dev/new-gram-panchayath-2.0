@@ -12,11 +12,13 @@ import {
   AlertTriangle,
   RotateCcw,
   SlidersHorizontal,
+  ThumbsUp,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
+import { CredibilityBadge } from '../../components/common/CredibilityBadge';
 import { Pagination } from '../../components/common/Pagination';
 import { TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -82,6 +84,7 @@ export const AdminComplaintsPage: React.FC = () => {
   const selectedCategory = searchParams.get('category') || 'ALL';
   const selectedDepartment = searchParams.get('department') || 'ALL';
   const dateRange = searchParams.get('dateRange') || 'ALL';
+  const sortBy = searchParams.get('sortBy') === 'votes' ? 'votes' : 'newest';
   const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
 
   const [searchDraft, setSearchDraft] = useState(appliedSearch);
@@ -131,6 +134,7 @@ export const AdminComplaintsPage: React.FC = () => {
         category: selectedCategory,
         department: selectedDepartment,
         dateRange,
+        sortBy,
         page,
         limit: 10,
       });
@@ -155,6 +159,7 @@ export const AdminComplaintsPage: React.FC = () => {
     selectedCategory,
     selectedDepartment,
     dateRange,
+    sortBy,
     page,
   ]);
 
@@ -182,6 +187,7 @@ export const AdminComplaintsPage: React.FC = () => {
         category: selectedCategory,
         department: selectedDepartment,
         dateRange,
+        sortBy,
       });
       success('Filtered CSV report downloaded.');
     } catch (err: any) {
@@ -197,7 +203,8 @@ export const AdminComplaintsPage: React.FC = () => {
     selectedPriority !== 'ALL' ||
     selectedCategory !== 'ALL' ||
     selectedDepartment !== 'ALL' ||
-    dateRange !== 'ALL';
+    dateRange !== 'ALL' ||
+    sortBy !== 'newest';
 
   const statusLabel =
     STATUSES.find((s) => s.value === selectedStatus)?.label || selectedStatus.replace('_', ' ');
@@ -331,7 +338,7 @@ export const AdminComplaintsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             {/* Priority Select */}
             <select
               aria-label="Filter by Priority"
@@ -402,6 +409,19 @@ export const AdminComplaintsPage: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            {/* Sort By Select */}
+            <select
+              aria-label="Sort complaints"
+              value={sortBy}
+              onChange={(e) =>
+                updateUrlParams({ sortBy: e.target.value === 'votes' ? 'votes' : undefined })
+              }
+              className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
+            >
+              <option value="newest">Sort: Newest First</option>
+              <option value="votes">Sort: Most Voted (Genuine)</option>
+            </select>
           </div>
         </form>
 
@@ -467,6 +487,16 @@ export const AdminComplaintsPage: React.FC = () => {
                     <X className="w-3 h-3" />
                   </button>
                 )}
+                {sortBy === 'votes' && (
+                  <button
+                    type="button"
+                    onClick={() => updateUrlParams({ sortBy: undefined })}
+                    className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-0.5 rounded-full"
+                  >
+                    <span>Sort: Most Voted</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
                 {appliedSearch && (
                   <button
                     type="button"
@@ -523,6 +553,7 @@ export const AdminComplaintsPage: React.FC = () => {
                   <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
                     <th className="py-3 px-3">Complaint ID</th>
                     <th className="py-3 px-3">Priority</th>
+                    <th className="py-3 px-3">Votes &amp; Credibility</th>
                     <th className="py-3 px-3">Category</th>
                     <th className="py-3 px-3">Issue Title</th>
                     <th className="py-3 px-3">Location</th>
@@ -551,6 +582,22 @@ export const AdminComplaintsPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <PriorityBadge priority={c.priority} size="sm" />
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-800">
+                            <ThumbsUp className="w-3 h-3 text-cyber-blue" />
+                            <span>{c.voteCount ?? 0} {c.voteCount === 1 ? 'vote' : 'votes'}</span>
+                          </span>
+                          <CredibilityBadge
+                            credibility={c.credibility}
+                            voteCount={c.voteCount}
+                            imageUrl={c.imageUrl}
+                            latitude={c.latitude}
+                            longitude={c.longitude}
+                            status={c.status}
+                          />
+                        </div>
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <CategoryBadge category={c.category} size="sm" />

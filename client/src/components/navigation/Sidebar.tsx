@@ -15,6 +15,7 @@ import {
   Bell,
   BarChart3,
   ChevronRight,
+  ThumbsUp,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -31,6 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
     { label: 'Dashboard', path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { label: 'Submit Complaint', path: '/citizen/complaints/new', icon: <PlusCircle className="w-5 h-5" /> },
     { label: 'My Complaints', path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
+    { label: 'Community Votes', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
     { label: 'Track Complaint', path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
     { label: 'Notifications', path: '/citizen/notifications', icon: <Bell className="w-5 h-5" /> },
     { label: 'Profile Settings', path: '/citizen/profile', icon: <User className="w-5 h-5" /> },

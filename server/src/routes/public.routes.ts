@@ -1,5 +1,9 @@
 import { Router, Request, Response } from 'express';
 import prisma from '../database';
+import { optionalAuthenticate } from '../middleware/auth';
+import { AuthenticatedRequest } from '../types';
+import { buildComplaintWhere } from '../utils/complaintFilters';
+import { attachVoteMetadata, computeComplaintCredibility } from '../utils/complaintCredibility';
 
 const router = Router();
 
@@ -47,6 +51,9 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
     const complaint = await prisma.complaint.findUnique({
       where: { complaintNumber: rawNumber },
       include: {
+        _count: {
+          select: { votes: true },
+        },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
           select: {
@@ -75,6 +82,15 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
       return;
     }
 
+    const voteCount = complaint._count?.votes ?? 0;
+    const credibility = computeComplaintCredibility({
+      voteCount,
+      imageUrl: complaint.imageUrl,
+      latitude: complaint.latitude,
+      longitude: complaint.longitude,
+      status: complaint.status,
+    });
+
     // Return safe data without exposing citizen email, phone, or exact user details
     res.json({
       success: true,
@@ -93,6 +109,8 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
         resolvedAt: complaint.resolvedAt,
         statusHistory: complaint.statusHistory,
         feedback: complaint.feedback,
+        voteCount,
+        credibility,
       },
     });
   } catch (error) {
@@ -100,6 +118,106 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
     res.status(500).json({
       success: false,
       message: 'Unable to track complaint at this time. Please try again.',
+    });
+  }
+});
+
+// GET /api/public/community - Privacy-safe Village Community Issues Board
+router.get('/community', optionalAuthenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const {
+      search,
+      status,
+      category,
+      sortBy = 'votes',
+      page = '1',
+      limit = '12',
+    } = req.query as Record<string, string>;
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const take = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
+    const skip = (pageNum - 1) * take;
+
+    const baseWhere: Record<string, any> =
+      !status || status === 'ALL' ? { status: { not: 'REJECTED' } } : {};
+
+    const where = buildComplaintWhere(
+      {
+        search,
+        status: status === 'OPEN' ? 'PENDING,ACTIVE' : status,
+        category,
+      },
+      baseWhere,
+      { includeUserSearch: false }
+    );
+
+    const orderBy =
+      sortBy === 'newest'
+        ? [{ submittedAt: 'desc' as const }]
+        : [{ votes: { _count: 'desc' as const } }, { submittedAt: 'desc' as const }];
+
+    const currentUserId = req.user?.id;
+
+    const [total, rawComplaints] = await Promise.all([
+      prisma.complaint.count({ where }),
+      prisma.complaint.findMany({
+        where,
+        orderBy,
+        skip,
+        take,
+        select: {
+          id: true,
+          complaintNumber: true,
+          userId: true,
+          category: true,
+          title: true,
+          description: true,
+          location: true,
+          latitude: true,
+          longitude: true,
+          imageUrl: true,
+          priority: true,
+          status: true,
+          assignedDepartment: true,
+          submittedAt: true,
+          updatedAt: true,
+          resolvedAt: true,
+          _count: {
+            select: { votes: true },
+          },
+          ...(currentUserId
+            ? {
+                votes: {
+                  where: { userId: currentUserId },
+                  select: { id: true },
+                },
+              }
+            : {}),
+        },
+      }),
+    ]);
+
+    const complaints = rawComplaints.map((c) => {
+      const enriched = attachVoteMetadata(c, currentUserId);
+      const { userId: _hiddenUserId, ...publicSafe } = enriched;
+      return publicSafe;
+    });
+
+    res.json({
+      success: true,
+      data: complaints,
+      pagination: {
+        total,
+        page: pageNum,
+        limit: take,
+        totalPages: Math.ceil(total / take) || 1,
+      },
+    });
+  } catch (error) {
+    console.error('Public community board error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to load community complaints.',
     });
   }
 });

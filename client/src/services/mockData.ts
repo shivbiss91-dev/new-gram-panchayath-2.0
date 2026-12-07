@@ -788,3 +788,19 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     createdAt: daysAgoIso(1),
   },
 ];
+
+export const INITIAL_VOTES: Record<string, string[]> = {
+  // GP-2026-0017 (authored by usr-cit-4): 8 confirmations so Ramesh (usr-cit-1) can still click to vote!
+  'cmp-017': ['usr-cit-2', 'usr-cit-3', 'usr-cit-5', 'usr-cit-6', 'usr-cit-7', 'usr-cit-8', 'usr-cit-9', 'usr-cit-10'],
+  // GP-2026-0007 (authored by usr-cit-2): 7 confirmations
+  'cmp-007': ['usr-cit-3', 'usr-cit-4', 'usr-cit-5', 'usr-cit-6', 'usr-cit-7', 'usr-cit-8', 'usr-cit-9'],
+  'cmp-004': ['usr-cit-1', 'usr-cit-2', 'usr-cit-3', 'usr-cit-5', 'usr-cit-6', 'usr-cit-7'],
+  'cmp-003': ['usr-cit-1', 'usr-cit-2', 'usr-cit-4', 'usr-cit-5', 'usr-cit-6'],
+  'cmp-001': ['usr-cit-2', 'usr-cit-3', 'usr-cit-4', 'usr-cit-5', 'usr-cit-6', 'usr-cit-7'],
+  'cmp-008': ['usr-cit-1', 'usr-cit-2', 'usr-cit-4', 'usr-cit-6', 'usr-cit-7'],
+  'cmp-012': ['usr-cit-1', 'usr-cit-2', 'usr-cit-3', 'usr-cit-5'],
+  'cmp-005': ['usr-cit-2', 'usr-cit-4', 'usr-cit-5'],
+  'cmp-006': ['usr-cit-2', 'usr-cit-3'],
+  'cmp-011': ['usr-cit-1'],
+  'cmp-013': [],
+};

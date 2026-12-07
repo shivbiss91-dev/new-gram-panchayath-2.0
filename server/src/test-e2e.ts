@@ -273,10 +273,84 @@ async function runTests() {
 
     assert(
       highPrioritySubmitRes.success === true &&
-        highPrioritySubmitRes.data.priority === 'HIGH' &&
+        highPrioritySubmitRes.data.priority === 'MEDIUM' &&
         Boolean(highPrioritySubmitRes.data.imageUrl) &&
         uploadedPhotoServed,
-      'Citizen complaint creation persists explicit HIGH priority, photo upload, and static /uploads serving'
+      'Citizen complaint creation enforces default MEDIUM priority (ignoring client priority), photo upload, and static /uploads serving'
+    );
+
+    // 13b. Community verification board, similar complaints lookup, and citizen confirmation voting
+    const communityPublicRes = await fetch(`${baseUrl}/public/community?sortBy=votes&limit=10`).then(json);
+    assert(
+      communityPublicRes.success === true &&
+        Array.isArray(communityPublicRes.data) &&
+        communityPublicRes.data.length > 0 &&
+        communityPublicRes.data[0].voteCount >= communityPublicRes.data[communityPublicRes.data.length - 1].voteCount &&
+        communityPublicRes.data[0].user === undefined &&
+        communityPublicRes.data.some(
+          (c: any) =>
+            c.complaintNumber === 'GP-2026-0017' &&
+            c.voteCount >= 5 &&
+            c.credibility?.level === 'HIGH'
+        ),
+      'Public community board sorts by votes without exposing citizen PII and flags GP-2026-0017 as Community Verified'
+    );
+
+    const similarRes = await fetch(
+      `${baseUrl}/complaints/similar?category=${encodeURIComponent('Road Issues')}&search=school`,
+      { headers: { Authorization: `Bearer ${citizenToken}` } }
+    ).then(json);
+    assert(
+      similarRes.success === true &&
+        similarRes.data.some((c: any) => c.complaintNumber === 'GP-2026-0017'),
+      'Similar complaints endpoint surfaces existing open GP-2026-0017 to avoid duplicates'
+    );
+
+    // Citizen cannot vote on their own created complaint
+    const selfVoteHttp = await fetch(`${baseUrl}/complaints/${createdComplaintId}/vote`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    });
+    assert(selfVoteHttp.status === 400, 'Citizen is prevented from voting on their own complaint (HTTP 400)');
+
+    // Admin cannot submit citizen confirmation votes
+    const targetForVote = (communityPublicRes.data || []).find(
+      (c: any) => c.complaintNumber === 'GP-2026-0017'
+    );
+    const adminVoteHttp = await fetch(`${baseUrl}/complaints/${targetForVote.id}/vote`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert(adminVoteHttp.status === 403, 'Admin role is blocked from casting citizen community votes (HTTP 403)');
+
+    // Citizen votes and toggles back on another citizen's open complaint
+    const initialVotes = targetForVote.voteCount;
+    const voteAddRes = await fetch(`${baseUrl}/complaints/${targetForVote.id}/vote`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    }).then(json);
+    const voteRemoveRes = await fetch(`${baseUrl}/complaints/${targetForVote.id}/vote`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    }).then(json);
+    assert(
+      voteAddRes.success === true &&
+        voteAddRes.data.voteCount !== initialVotes &&
+        voteRemoveRes.success === true &&
+        voteRemoveRes.data.voteCount === initialVotes,
+      'Citizen confirmation vote toggles cleanly and returns updated voteCount and credibility'
+    );
+
+    // Admin complaints sorted by most voted
+    const adminByVotesRes = await fetch(`${baseUrl}/admin/complaints?sortBy=votes&limit=5`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }).then(json);
+    assert(
+      adminByVotesRes.success === true &&
+        adminByVotesRes.data.length >= 2 &&
+        adminByVotesRes.data[0].voteCount >= adminByVotesRes.data[1].voteCount &&
+        Boolean(adminByVotesRes.data[0].credibility),
+      'Admin complaints list supports sortBy=votes with pre-pagination ordering and credibility metadata'
     );
 
     if (uploadedFilename) {
@@ -409,10 +483,12 @@ async function runTests() {
       csvRes.status === 200 &&
         csvLines[0].includes('Complaint ID') &&
         csvLines[0].split(',').includes('Priority') &&
+        csvLines[0].split(',').includes('Citizen Votes') &&
+        csvLines[0].split(',').includes('Credibility') &&
         csvLines.length > 1 &&
         !csvText.includes('"GP-2026-0001"') &&
         csvLines.slice(1).every((line) => line.includes('"HIGH"') && !line.includes('"RESOLVED"')),
-      'Admin CSV export includes Priority column and exports only filtered matching rows'
+      'Admin CSV export includes Priority, Citizen Votes, and Credibility columns for filtered rows'
     );
 
     // 22. Notifications check
