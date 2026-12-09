@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
-import { adminApi } from '../../services/api';
-import { Complaint, ComplaintPriority, ComplaintStatus } from '../../types';
+import { adminApi, complaintApi } from '../../services/api';
+import {
+  Complaint,
+  ComplaintPriority,
+  ComplaintStatus,
+  OfficialVerificationDecisionType,
+  StaffMemberSummary,
+} from '../../types';
 import { useToast } from '../../context/ToastContext';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import {
@@ -20,17 +26,21 @@ import {
   CheckCircle2,
   RotateCcw,
   Flag,
-  ThumbsUp,
-  Users,
+  ClipboardCheck,
+  Gavel,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { PriorityBadge, normalizePriority } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
-import { CredibilityBadge } from '../../components/common/CredibilityBadge';
+import { VerificationStatusBadge } from '../../components/common/CredibilityBadge';
 import { Timeline } from '../../components/common/Timeline';
 import { DetailSkeleton } from '../../components/common/SkeletonLoader';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
+import { GramSureSummaryCard } from '../../components/gramsure/GramSureSummaryCard';
+import { SupportingEvidenceSection } from '../../components/gramsure/SupportingEvidenceSection';
+import { VerificationTimeline } from '../../components/gramsure/VerificationTimeline';
 
 const DEPARTMENTS = [
   'Road Maintenance',
@@ -112,13 +122,37 @@ export const AdminComplaintDetail: React.FC = () => {
   const [isAssigning, setIsAssigning] = useState(false);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
 
+  // GramSure Inspection & Verification State
+  const [staffList, setStaffList] = useState<StaffMemberSummary[]>([]);
+  const [inspectionStaffId, setInspectionStaffId] = useState('');
+  const [inspectionNotes, setInspectionNotes] = useState('');
+  const [isAssigningInspection, setIsAssigningInspection] = useState(false);
+
+  const [verificationDecision, setVerificationDecision] =
+    useState<OfficialVerificationDecisionType>('OFFICIALLY_VERIFIED');
+  const [verificationRemarks, setVerificationRemarks] = useState('');
+  const [linkedInspectionId, setLinkedInspectionId] = useState('');
+  const [isSubmittingVerification, setIsSubmittingVerification] = useState(false);
+
   const fetchComplaint = useCallback(async () => {
     if (!id) return;
     setIsLoading(true);
     setLoadError(null);
     setImageLoadError(false);
     try {
-      const res = await adminApi.getComplaintById(id);
+      const [res, staffRes] = await Promise.all([
+        adminApi.getComplaintById(id),
+        adminApi.getStaff().catch(() => ({ success: false, data: [] as StaffMemberSummary[] })),
+      ]);
+
+      if (staffRes.success && staffRes.data) {
+        setStaffList(staffRes.data);
+        if (!inspectionStaffId && staffRes.data.length > 0) {
+          const preferred = staffRes.data.find((s) => s.role === 'STAFF') || staffRes.data[0];
+          setInspectionStaffId(preferred.id);
+        }
+      }
+
       if (res.success && res.data) {
         const record = res.data;
         const normalizedP = normalizePriority(record.priority);
@@ -126,6 +160,13 @@ export const AdminComplaintDetail: React.FC = () => {
         setNewPriority(normalizedP);
         setAssignPriority(normalizedP);
         setNewStatus(record.status);
+
+        const submittedInspection = record.inspections?.find((ins) => ins.status === 'SUBMITTED');
+        if (submittedInspection) {
+          setLinkedInspectionId(submittedInspection.id);
+        } else {
+          setLinkedInspectionId('');
+        }
 
         if (record.assignedDepartment) {
           setAssignDept(record.assignedDepartment);
@@ -225,6 +266,72 @@ export const AdminComplaintDetail: React.FC = () => {
       toastError(err.message || 'Assignment failed.');
     } finally {
       setIsAssigning(false);
+    }
+  };
+
+  const handleAssignInspection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!complaint) return;
+    if (!inspectionStaffId) {
+      toastError('Please select a staff inspector.');
+      return;
+    }
+
+    setIsAssigningInspection(true);
+    try {
+      const res = await adminApi.assignInspection(complaint.id, {
+        staffId: inspectionStaffId,
+        assignmentNotes: inspectionNotes.trim() || undefined,
+      });
+      if (res.success) {
+        success('Field inspection assigned! Inspector and citizen have been notified.');
+        setInspectionNotes('');
+        fetchComplaint();
+      }
+    } catch (err: any) {
+      toastError(err.message || 'Failed to assign field inspection.');
+    } finally {
+      setIsAssigningInspection(false);
+    }
+  };
+
+  const handleOfficialVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!complaint) return;
+    if (verificationRemarks.trim().length < 5) {
+      toastError('Official verification remarks (at least 5 characters) are required.');
+      return;
+    }
+
+    setIsSubmittingVerification(true);
+    try {
+      const res = await adminApi.submitOfficialVerification(complaint.id, {
+        decision: verificationDecision,
+        remarks: verificationRemarks.trim(),
+        inspectionId: linkedInspectionId || undefined,
+      });
+      if (res.success) {
+        success(
+          `Official verification recorded (${verificationDecision.replace(/_/g, ' ')}). Complaint status & priority remain unchanged.`
+        );
+        setVerificationRemarks('');
+        fetchComplaint();
+      }
+    } catch (err: any) {
+      toastError(err.message || 'Failed to record official verification decision.');
+    } finally {
+      setIsSubmittingVerification(false);
+    }
+  };
+
+  const handleDeleteEvidence = async (evidenceId: string) => {
+    if (!complaint) return;
+    try {
+      await complaintApi.deleteEvidence(complaint.id, evidenceId);
+      success('Supporting evidence removed.');
+      fetchComplaint();
+    } catch (err: any) {
+      toastError(err.message || 'Failed to delete evidence.');
     }
   };
 
@@ -498,73 +605,190 @@ export const AdminComplaintDetail: React.FC = () => {
           </div>
         )}
 
-        {/* Community Verification & Genuineness Signals */}
-        <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-200/80 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-700" />
-              <h3 className="text-sm font-extrabold text-slate-900">
-                Community Verification &amp; Genuineness Signals
-              </h3>
-            </div>
-            <CredibilityBadge
-              credibility={complaint.credibility}
-              voteCount={complaint.voteCount}
-              imageUrl={complaint.imageUrl}
-              latitude={complaint.latitude}
-              longitude={complaint.longitude}
-              status={complaint.status}
-              size="md"
-            />
+        {/* GramSure Verification & Inspection Console */}
+        <div className="space-y-5">
+          <GramSureSummaryCard complaint={complaint} />
+
+          {/* Evidence Gallery (Admin Moderation View) */}
+          <SupportingEvidenceSection
+            complaintStatus={complaint.status}
+            evidence={complaint.supportingEvidence || []}
+            canAddEvidence={false}
+            onDeleteEvidence={handleDeleteEvidence}
+          />
+
+          {/* Official Inspection Assignment & Verification Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Assign Field Inspection */}
+            <form
+              onSubmit={handleAssignInspection}
+              className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ClipboardCheck className="w-4 h-4 text-cyber-blue" />
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Request Field Inspection
+                  </h3>
+                </div>
+                <VerificationStatusBadge verificationStatus={complaint.verificationStatus} size="sm" />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Assign Field Inspector / Officer *
+                </label>
+                <select
+                  required
+                  value={inspectionStaffId}
+                  onChange={(e) => setInspectionStaffId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
+                >
+                  {staffList.length === 0 ? (
+                    <option value="">No field staff available</option>
+                  ) : (
+                    staffList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.role}
+                        {s.department ? ` - ${s.department}` : ''})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Inspection Instructions (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={inspectionNotes}
+                  onChange={(e) => setInspectionNotes(e.target.value)}
+                  placeholder="Specify site checks needed (e.g. measure depth, verify water pressure, interview nearby houses)..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                isLoading={isAssigningInspection}
+                disabled={staffList.length === 0}
+                leftIcon={<ClipboardCheck className="w-3.5 h-3.5" />}
+              >
+                Dispatch Field Inspection
+              </Button>
+            </form>
+
+            {/* Official Administrator Decision */}
+            <form
+              onSubmit={handleOfficialVerification}
+              className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-200 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Gavel className="w-4 h-4 text-emerald-700" />
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Official Verification Decision
+                  </h3>
+                </div>
+                {complaint.officialVerificationOutcome && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800">
+                    Last: {complaint.officialVerificationOutcome.replace(/_/g, ' ')}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block">Decision Outcome *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      { label: 'Officially Verified', value: 'OFFICIALLY_VERIFIED' },
+                      { label: 'Re-Inspection', value: 'REINSPECTION_REQUESTED' },
+                      { label: 'Inconclusive', value: 'INCONCLUSIVE' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = verificationDecision === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setVerificationDecision(opt.value)}
+                        className={`px-2.5 py-2 rounded-xl text-[11px] font-extrabold border transition-all ${
+                          active
+                            ? opt.value === 'OFFICIALLY_VERIFIED'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : opt.value === 'REINSPECTION_REQUESTED'
+                              ? 'bg-amber-600 text-white border-amber-600'
+                              : 'bg-slate-800 text-white border-slate-800'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-cyber-cyan'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(complaint.inspections?.length ?? 0) > 0 && (
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">
+                    Link Reviewed Field Inspection (Optional)
+                  </label>
+                  <select
+                    value={linkedInspectionId}
+                    onChange={(e) => setLinkedInspectionId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
+                  >
+                    <option value="">Decision based on overall record</option>
+                    {complaint.inspections!.map((ins) => (
+                      <option key={ins.id} value={ins.id}>
+                        {ins.staff?.name || 'Inspector'} — {ins.finding || ins.status} (
+                        {new Date(ins.assignedAt).toLocaleDateString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Mandatory Official Remarks *
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  value={verificationRemarks}
+                  onChange={(e) => setVerificationRemarks(e.target.value)}
+                  placeholder="Document verified facts or reason for requesting re-inspection / marking inconclusive..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-500">
+                  Note: Verification never auto-resolves complaints or alters priority.
+                </p>
+                <Button
+                  type="submit"
+                  size="sm"
+                  isLoading={isSubmittingVerification}
+                  leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+                >
+                  Save Official Decision
+                </Button>
+              </div>
+            </form>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
-              <ThumbsUp className="w-4 h-4 text-cyber-blue flex-shrink-0" />
-              <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Citizen Confirmations
-                </span>
-                <span className="font-extrabold text-slate-900">
-                  {complaint.voteCount ?? 0} {(complaint.voteCount ?? 0) === 1 ? 'villager confirmed' : 'villagers confirmed'}
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
-              <ImageIcon className={`w-4 h-4 flex-shrink-0 ${resolvedImageUrl ? 'text-emerald-600' : 'text-slate-400'}`} />
-              <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Visual Proof
-                </span>
-                <span className="font-bold text-slate-800">
-                  {resolvedImageUrl ? 'Photo Evidence Attached' : 'No Photo Provided'}
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center gap-2.5">
-              <MapPin className={`w-4 h-4 flex-shrink-0 ${complaint.latitude && complaint.longitude ? 'text-emerald-600' : 'text-slate-400'}`} />
-              <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  GPS Verification
-                </span>
-                <span className="font-bold text-slate-800">
-                  {complaint.latitude && complaint.longitude
-                    ? `${complaint.latitude.toFixed(4)}, ${complaint.longitude.toFixed(4)}`
-                    : 'Landmark Text Only'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <p className="text-[11px] text-slate-600">
-            {(complaint.voteCount ?? 0) >= 5
-              ? 'High community consensus confirms this issue affects multiple villagers — consider triaging as High Priority and assigning promptly.'
-              : (complaint.voteCount ?? 0) >= 2 || resolvedImageUrl
-              ? 'Partial corroboration present. Review site photo and location details before setting final priority.'
-              : 'No additional citizen confirmations yet. This could still be a localized emergency — verify via field check or citizen contact before rejecting or escalating.'}
-          </p>
+          <VerificationTimeline
+            inspections={complaint.inspections || []}
+            decisions={complaint.verificationDecisions || []}
+          />
         </div>
 
         {/* Priority Management Control */}

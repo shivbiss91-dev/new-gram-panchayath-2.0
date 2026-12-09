@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard,
   ClipboardList,
+  ClipboardCheck,
   PlusCircle,
   User,
   Search,
@@ -15,6 +16,7 @@ export const MobileBottomNav: React.FC = () => {
   if (!isAuthenticated) return null;
 
   const isAdmin = user?.role === 'ADMIN';
+  const isStaff = user?.role === 'STAFF';
 
   const items = isAdmin
     ? [
@@ -22,6 +24,11 @@ export const MobileBottomNav: React.FC = () => {
         { label: 'Complaints', path: '/admin/complaints', icon: <ClipboardList className="w-5 h-5" /> },
         { label: 'Reports', path: '/admin/reports', icon: <Search className="w-5 h-5" /> },
         { label: 'Profile', path: '/admin/profile', icon: <User className="w-5 h-5" /> },
+      ]
+    : isStaff
+    ? [
+        { label: 'Inspections', path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
+        { label: 'Profile', path: '/staff/profile', icon: <User className="w-5 h-5" /> },
       ]
     : [
         { label: 'Home', path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },

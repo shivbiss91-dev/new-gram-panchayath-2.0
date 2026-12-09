@@ -3,7 +3,8 @@ import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from '../navigation/Sidebar';
 import { MobileBottomNav } from '../navigation/MobileBottomNav';
-import { Menu, X, Shield, Bell } from 'lucide-react';
+import { DemoModeNotice } from '../common/DemoModeNotice';
+import { Menu, Shield } from 'lucide-react';
 import { UserRole } from '../../types';
 
 interface DashboardLayoutProps {
@@ -33,9 +34,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
   }
 
   // Role validation
-  if (requiredRole && user.role !== requiredRole) {
+  const isAuthorized =
+    !requiredRole ||
+    user.role === requiredRole ||
+    (requiredRole === 'STAFF' && user.role === 'ADMIN');
+
+  if (!isAuthorized) {
     if (user.role === 'CITIZEN') {
       return <Navigate to="/citizen/dashboard" replace />;
+    } else if (user.role === 'STAFF') {
+      return <Navigate to="/staff/inspections" replace />;
     } else {
       return <Navigate to="/admin/dashboard" replace />;
     }
@@ -79,7 +87,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
                 GRAM PANCHAYAT
               </span>
               <span className="text-[10px] text-cyber-cyan font-bold uppercase">
-                {user.role === 'ADMIN' ? 'Admin Portal' : 'Citizen Portal'}
+                {user.role === 'ADMIN'
+                  ? 'Admin Portal'
+                  : user.role === 'STAFF'
+                  ? 'Field Inspector'
+                  : 'Citizen Portal'}
               </span>
             </div>
           </div>
@@ -94,6 +106,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
         {/* Scrollable View Area */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
           <div className="max-w-7xl mx-auto">
+            <DemoModeNotice />
             <Outlet />
           </div>
         </main>

@@ -6,11 +6,16 @@ import {
   updateStatusSchema,
   updatePrioritySchema,
   assignComplaintSchema,
+  assignInspectionSchema,
+  officialVerificationSchema,
   COMPLAINT_STATUSES,
   COMPLAINT_PRIORITIES,
 } from '../validators/schemas';
 import { buildComplaintWhere } from '../utils/complaintFilters';
-import { attachVoteMetadata, computeComplaintCredibility } from '../utils/complaintCredibility';
+import {
+  attachVoteMetadata,
+  buildGramSureSummary,
+} from '../utils/complaintCredibility';
 
 const router = Router();
 
@@ -37,6 +42,13 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
       lowPriorityPending,
       pendingWithVotes,
       totalVotes,
+      totalEvidenceCount,
+      awaitingCommunityCount,
+      communityCorroboratedCount,
+      fieldVerificationRequiredCount,
+      officiallyVerifiedCount,
+      pendingInspectionsCount,
+      submittedFindingsCount,
       rawRecentComplaints,
       totalCitizens,
     ] = await Promise.all([
@@ -64,12 +76,25 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
         select: { id: true, _count: { select: { votes: true } } },
       }),
       prisma.complaintVote.count(),
+      prisma.supportingEvidence.count(),
+      prisma.complaint.count({ where: { verificationStatus: 'AWAITING_COMMUNITY_INPUT' } }),
+      prisma.complaint.count({ where: { verificationStatus: 'COMMUNITY_CORROBORATED' } }),
+      prisma.complaint.count({ where: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' } }),
+      prisma.complaint.count({ where: { verificationStatus: 'OFFICIALLY_VERIFIED' } }),
+      prisma.fieldInspection.count({ where: { status: 'ASSIGNED' } }),
+      prisma.fieldInspection.count({ where: { status: 'SUBMITTED' } }),
       prisma.complaint.findMany({
         take: 6,
         orderBy: { submittedAt: 'desc' },
         include: {
           user: { select: { name: true, mobile: true } },
-          _count: { select: { votes: true } },
+          votes: { select: { userId: true, responseType: true, isLegacy: true } },
+          _count: { select: { votes: true, supportingEvidence: true } },
+          inspections: {
+            orderBy: { assignedAt: 'desc' },
+            take: 1,
+            select: { status: true, finding: true, assignedAt: true },
+          },
         },
       }),
       prisma.user.count({ where: { role: 'CITIZEN' } }),
@@ -79,7 +104,9 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
     const activeComplaints = assigned + inProgress;
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
     const communityEscalatedPending = pendingWithVotes.filter((c) => c._count.votes >= 5).length;
-    const recentComplaints = rawRecentComplaints.map((c) => attachVoteMetadata(c));
+    const recentComplaints = rawRecentComplaints.map((c) =>
+      attachVoteMetadata(c, undefined, { includeFullVotes: true })
+    );
 
     res.json({
       success: true,
@@ -95,7 +122,16 @@ router.get('/dashboard', async (_req: AuthenticatedRequest, res: Response): Prom
         rejected,
         totalCitizens,
         totalVotes,
+        totalEvidenceCount,
         communityEscalatedPending,
+        verificationCounts: {
+          AWAITING_COMMUNITY_INPUT: awaitingCommunityCount,
+          COMMUNITY_CORROBORATED: communityCorroboratedCount,
+          FIELD_VERIFICATION_REQUIRED: fieldVerificationRequiredCount,
+          OFFICIALLY_VERIFIED: officiallyVerifiedCount,
+        },
+        pendingInspectionsCount,
+        submittedFindingsCount,
         resolutionRate,
         priorityCounts: {
           HIGH: highPriority,
@@ -121,6 +157,7 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
       search,
       status,
       priority,
+      verificationStatus,
       category,
       department,
       dateRange,
@@ -137,6 +174,7 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
       search,
       status,
       priority,
+      verificationStatus,
       category,
       department,
       dateRange,
@@ -158,8 +196,16 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
           user: {
             select: { id: true, name: true, email: true, mobile: true, address: true },
           },
+          votes: {
+            select: { userId: true, responseType: true, isLegacy: true },
+          },
           _count: {
-            select: { votes: true },
+            select: { votes: true, supportingEvidence: true },
+          },
+          inspections: {
+            orderBy: { assignedAt: 'desc' },
+            take: 1,
+            select: { id: true, status: true, finding: true, assignedAt: true },
           },
           feedback: {
             select: { rating: true, comment: true },
@@ -168,7 +214,9 @@ router.get('/complaints', async (req: AuthenticatedRequest, res: Response): Prom
       }),
     ]);
 
-    const complaints = rawComplaints.map((c) => attachVoteMetadata(c));
+    const complaints = rawComplaints.map((c) =>
+      attachVoteMetadata(c, undefined, { includeFullVotes: true })
+    );
 
     res.json({
       success: true,
@@ -195,8 +243,30 @@ router.get('/complaints/:id', async (req: AuthenticatedRequest, res: Response): 
         user: {
           select: { id: true, name: true, email: true, mobile: true, address: true },
         },
+        votes: {
+          select: { userId: true, responseType: true, isLegacy: true },
+        },
         _count: {
-          select: { votes: true },
+          select: { votes: true, supportingEvidence: true },
+        },
+        supportingEvidence: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            user: { select: { id: true, name: true, role: true } },
+          },
+        },
+        inspections: {
+          orderBy: { assignedAt: 'desc' },
+          include: {
+            staff: { select: { id: true, name: true, department: true, role: true } },
+            assignedBy: { select: { id: true, name: true } },
+          },
+        },
+        verificationDecisions: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            admin: { select: { id: true, name: true } },
+          },
         },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
@@ -212,11 +282,248 @@ router.get('/complaints/:id', async (req: AuthenticatedRequest, res: Response): 
 
     res.json({
       success: true,
-      data: attachVoteMetadata(complaint),
+      data: attachVoteMetadata(complaint, req.user?.id, {
+        includeFullVotes: true,
+        sanitizePublic: false,
+      }),
     });
   } catch (error) {
     console.error('Admin get complaint detail error:', error);
     res.status(500).json({ success: false, message: 'Failed to retrieve complaint.' });
+  }
+});
+
+// GET /api/admin/staff - List authorised Gram Panchayat staff & field officers for inspection assignments
+router.get('/staff', async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const staff = await prisma.user.findMany({
+      where: { role: { in: ['STAFF', 'ADMIN'] } },
+      orderBy: [{ role: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        department: true,
+      },
+    });
+
+    res.json({
+      success: true,
+      data: staff,
+    });
+  } catch (error) {
+    console.error('Admin fetch staff error:', error);
+    res.status(500).json({ success: false, message: 'Failed to retrieve field verification staff.' });
+  }
+});
+
+// POST /api/admin/complaints/:id/inspections - Assign field verification inspection to authorised staff
+router.post('/complaints/:id/inspections', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const parsed = assignInspectionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.errors[0]?.message || 'Invalid inspection assignment input.',
+      });
+      return;
+    }
+
+    const { staffId, assignmentNotes } = parsed.data;
+
+    const [complaint, staffUser] = await Promise.all([
+      prisma.complaint.findUnique({ where: { id: req.params.id } }),
+      prisma.user.findUnique({ where: { id: staffId } }),
+    ]);
+
+    if (!complaint) {
+      res.status(404).json({ success: false, message: 'Complaint not found.' });
+      return;
+    }
+
+    if (complaint.status === 'RESOLVED' || complaint.status === 'REJECTED') {
+      res.status(400).json({
+        success: false,
+        message: 'Field inspections cannot be assigned for closed complaints.',
+      });
+      return;
+    }
+
+    if (!staffUser || !['STAFF', 'ADMIN'].includes(staffUser.role)) {
+      res.status(400).json({
+        success: false,
+        message: 'Selected user is not an authorised Panchayat field staff member or officer.',
+      });
+      return;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const inspection = await tx.fieldInspection.create({
+        data: {
+          complaintId: complaint.id,
+          assignedById: req.user!.id,
+          staffId: staffUser.id,
+          assignmentNotes: assignmentNotes || null,
+          status: 'ASSIGNED',
+        },
+        include: {
+          staff: { select: { id: true, name: true, department: true, role: true } },
+          assignedBy: { select: { id: true, name: true } },
+        },
+      });
+
+      await tx.complaint.update({
+        where: { id: complaint.id },
+        data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+      });
+
+      await tx.complaintStatusHistory.create({
+        data: {
+          complaintId: complaint.id,
+          status: complaint.status,
+          remarks: `Field verification inspection assigned to ${staffUser.name}${
+            staffUser.department ? ` (${staffUser.department})` : ''
+          }.${assignmentNotes ? ` Notes: ${assignmentNotes}` : ''}`,
+          changedBy: req.user!.name,
+        },
+      });
+
+      // Notify assigned staff member
+      await tx.notification.create({
+        data: {
+          userId: staffUser.id,
+          complaintId: complaint.id,
+          title: `Field Inspection Assigned: ${complaint.complaintNumber}`,
+          message: `You have been assigned to inspect complaint ${complaint.complaintNumber} ("${complaint.title}") at ${complaint.location}.`,
+        },
+      });
+
+      // Notify complaint owner
+      await tx.notification.create({
+        data: {
+          userId: complaint.userId,
+          complaintId: complaint.id,
+          title: 'Field Verification Inspection Scheduled',
+          message: `An authorised officer (${staffUser.name}) has been assigned to inspect your complaint ${complaint.complaintNumber}.`,
+        },
+      });
+
+      return inspection;
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Field inspection assigned to ${staffUser.name}.`,
+      data: result,
+    });
+  } catch (error) {
+    console.error('Assign inspection error:', error);
+    res.status(500).json({ success: false, message: 'Failed to assign field inspection.' });
+  }
+});
+
+// POST /api/admin/complaints/:id/verify - Admin records official verification decision
+router.post('/complaints/:id/verify', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const parsed = officialVerificationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.errors[0]?.message || 'Invalid verification decision details.',
+      });
+      return;
+    }
+
+    const { decision, remarks, inspectionId } = parsed.data;
+
+    const complaint = await prisma.complaint.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!complaint) {
+      res.status(404).json({ success: false, message: 'Complaint not found.' });
+      return;
+    }
+
+    const resultingStatus =
+      decision === 'OFFICIALLY_VERIFIED' ? 'OFFICIALLY_VERIFIED' : 'FIELD_VERIFICATION_REQUIRED';
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      // Mark any pending/submitted inspections as REVIEWED when official decision is recorded
+      if (inspectionId) {
+        await tx.fieldInspection.updateMany({
+          where: { id: inspectionId, complaintId: complaint.id, status: 'SUBMITTED' },
+          data: { status: 'REVIEWED' },
+        });
+      } else {
+        await tx.fieldInspection.updateMany({
+          where: { complaintId: complaint.id, status: 'SUBMITTED' },
+          data: { status: 'REVIEWED' },
+        });
+      }
+
+      const decisionRecord = await tx.verificationDecision.create({
+        data: {
+          complaintId: complaint.id,
+          adminId: req.user!.id,
+          decision,
+          resultingStatus,
+          remarks,
+          inspectionId: inspectionId || null,
+        },
+        include: {
+          admin: { select: { id: true, name: true } },
+        },
+      });
+
+      // Strictly preserve complaint.status and complaint.priority! Only update GramSure verification fields.
+      const updatedComplaint = await tx.complaint.update({
+        where: { id: complaint.id },
+        data: {
+          verificationStatus: resultingStatus,
+          officialVerificationOutcome: decision,
+          officialVerifiedAt: decision === 'OFFICIALLY_VERIFIED' ? new Date() : null,
+          officialVerifiedById: req.user!.id,
+        },
+      });
+
+      const decisionLabel =
+        decision === 'OFFICIALLY_VERIFIED'
+          ? 'Officially Verified'
+          : decision === 'REINSPECTION_REQUESTED'
+          ? 'Re-inspection Requested'
+          : 'Inconclusive Outcome Recorded';
+
+      await tx.complaintStatusHistory.create({
+        data: {
+          complaintId: complaint.id,
+          status: complaint.status,
+          remarks: `Official Verification (${decisionLabel}): ${remarks}`,
+          changedBy: req.user!.name,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: complaint.userId,
+          complaintId: complaint.id,
+          title: `Official Verification Update: ${decisionLabel}`,
+          message: `Panchayat Admin recorded "${decisionLabel}" for complaint ${complaint.complaintNumber}. Remarks: ${remarks}`,
+        },
+      });
+
+      return { decision: decisionRecord, complaint: updatedComplaint };
+    });
+
+    res.json({
+      success: true,
+      message: `Official verification decision (${decision.replace(/_/g, ' ')}) recorded.`,
+      data: outcome,
+    });
+  } catch (error) {
+    console.error('Official verification decision error:', error);
+    res.status(500).json({ success: false, message: 'Failed to record verification decision.' });
   }
 });
 
@@ -708,11 +1015,12 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response): Promise
 // GET /api/admin/reports/export - Export complaints to CSV
 router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { category, status, priority, department, search, dateRange, sortBy } = req.query as Record<string, string>;
+    const { category, status, priority, verificationStatus, department, search, dateRange, sortBy } = req.query as Record<string, string>;
     const where = buildComplaintWhere({
       category,
       status,
       priority,
+      verificationStatus,
       department,
       search,
       dateRange,
@@ -728,7 +1036,13 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
       orderBy,
       include: {
         user: { select: { name: true, mobile: true, email: true } },
-        _count: { select: { votes: true } },
+        votes: { select: { responseType: true, isLegacy: true } },
+        supportingEvidence: { select: { latitude: true, longitude: true } },
+        inspections: {
+          orderBy: { assignedAt: 'desc' },
+          select: { status: true, finding: true, assignedAt: true },
+        },
+        _count: { select: { votes: true, supportingEvidence: true } },
       },
     });
 
@@ -744,6 +1058,11 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
       'Priority',
       'Citizen Votes',
       'Credibility',
+      'Verification Status',
+      'I Face This Too',
+      'Seen Issue',
+      'Live Nearby',
+      'Supporting Evidence',
       'Category',
       'Title',
       'Description',
@@ -766,20 +1085,29 @@ router.get('/reports/export', async (req: AuthenticatedRequest, res: Response): 
           (1000 * 60 * 60 * 24)
         ).toFixed(1);
       }
-      const voteCount = c._count?.votes ?? 0;
-      const credibility = computeComplaintCredibility({
-        voteCount,
+      const voteCount = c._count?.votes ?? c.votes.length;
+      const summary = buildGramSureSummary({
+        votes: c.votes,
+        supportingEvidence: c.supportingEvidence,
+        inspections: c.inspections,
         imageUrl: c.imageUrl,
         latitude: c.latitude,
         longitude: c.longitude,
         status: c.status,
+        verificationStatus: c.verificationStatus,
+        officialVerificationOutcome: c.officialVerificationOutcome,
       });
 
       return [
         escapeCsv(c.complaintNumber),
         escapeCsv(c.priority || 'MEDIUM'),
         escapeCsv(voteCount),
-        escapeCsv(credibility.label),
+        escapeCsv(summary.verificationLabel),
+        escapeCsv(summary.verificationStatus),
+        escapeCsv(summary.counts.I_FACE_THIS_TOO),
+        escapeCsv(summary.counts.I_HAVE_SEEN_THIS_ISSUE),
+        escapeCsv(summary.counts.I_LIVE_NEARBY),
+        escapeCsv(summary.supportingEvidenceCount),
         escapeCsv(c.category),
         escapeCsv(c.title),
         escapeCsv(c.description),

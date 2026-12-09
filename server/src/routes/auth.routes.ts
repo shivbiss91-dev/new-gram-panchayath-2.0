@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import prisma from '../database';
 import { generateToken, authenticate } from '../middleware/auth';
-import { AuthenticatedRequest } from '../types';
+import { AuthenticatedRequest, UserRole } from '../types';
 import {
   registerSchema,
   loginSchema,
@@ -69,7 +69,8 @@ router.post('/register', async (req, res: Response): Promise<void> => {
       email: user.email,
       mobile: user.mobile,
       name: user.name,
-      role: user.role as 'CITIZEN' | 'ADMIN',
+      role: user.role as UserRole,
+      department: user.department,
     });
 
     res.status(201).json({
@@ -83,6 +84,7 @@ router.post('/register', async (req, res: Response): Promise<void> => {
         mobile: user.mobile,
         address: user.address,
         role: user.role,
+        department: user.department,
         createdAt: user.createdAt,
       },
     });
@@ -142,7 +144,8 @@ router.post('/login', async (req, res: Response): Promise<void> => {
       email: user.email,
       mobile: user.mobile,
       name: user.name,
-      role: user.role as 'CITIZEN' | 'ADMIN',
+      role: user.role as UserRole,
+      department: user.department,
     });
 
     res.json({
@@ -156,6 +159,7 @@ router.post('/login', async (req, res: Response): Promise<void> => {
         mobile: user.mobile,
         address: user.address,
         role: user.role,
+        department: user.department,
         createdAt: user.createdAt,
       },
     });
@@ -193,6 +197,7 @@ router.get('/me', authenticate, async (req: AuthenticatedRequest, res: Response)
         mobile: true,
         address: true,
         role: true,
+        department: true,
         createdAt: true,
         _count: {
           select: {
@@ -286,6 +291,7 @@ router.patch('/profile', authenticate, async (req: AuthenticatedRequest, res: Re
         mobile: true,
         address: true,
         role: true,
+        department: true,
         createdAt: true,
       },
     });

@@ -1,4 +1,4 @@
-export type UserRole = 'CITIZEN' | 'ADMIN';
+export type UserRole = 'CITIZEN' | 'STAFF' | 'ADMIN';
 
 export type ComplaintStatus =
   | 'SUBMITTED'
@@ -10,6 +10,26 @@ export type ComplaintStatus =
 
 export type ComplaintPriority = 'HIGH' | 'MEDIUM' | 'LOW';
 
+export type CorroborationResponseType =
+  | 'I_FACE_THIS_TOO'
+  | 'I_HAVE_SEEN_THIS_ISSUE'
+  | 'I_LIVE_NEARBY';
+
+export type GramSureVerificationStatus =
+  | 'AWAITING_COMMUNITY_INPUT'
+  | 'COMMUNITY_CORROBORATED'
+  | 'FIELD_VERIFICATION_REQUIRED'
+  | 'OFFICIALLY_VERIFIED';
+
+export type InspectionStatus = 'ASSIGNED' | 'SUBMITTED' | 'REVIEWED';
+
+export type InspectionFinding = 'CONFIRMED' | 'PARTIALLY_CONFIRMED' | 'NOT_FOUND';
+
+export type OfficialVerificationDecisionType =
+  | 'OFFICIALLY_VERIFIED'
+  | 'REINSPECTION_REQUESTED'
+  | 'INCONCLUSIVE';
+
 export type CredibilityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export interface ComplaintCredibility {
@@ -20,6 +40,102 @@ export interface ComplaintCredibility {
   hasGps: boolean;
   communityEscalated: boolean;
   summary: string;
+}
+
+export interface GramSureSummary {
+  totalResponses: number;
+  counts: {
+    I_FACE_THIS_TOO: number;
+    I_HAVE_SEEN_THIS_ISSUE: number;
+    I_LIVE_NEARBY: number;
+  };
+  legacyCount: number;
+  supportingEvidenceCount: number;
+  hasOriginalPhoto: boolean;
+  hasOriginalGps: boolean;
+  hasEvidenceWithGps: boolean;
+  inspectionsCount: number;
+  latestInspectionStatus: InspectionStatus | null;
+  latestInspectionFinding: InspectionFinding | null;
+  verificationStatus: GramSureVerificationStatus;
+  verificationLabel: string;
+  verificationDescription: string;
+  officialVerificationOutcome: OfficialVerificationDecisionType | null;
+  thresholds: {
+    corroboratedMinResponses: number;
+    corroboratedWithEvidenceMinResponses: number;
+    fieldReviewEscalationResponses: number;
+  };
+}
+
+export interface SupportingEvidenceItem {
+  id: string;
+  complaintId: string;
+  imageUrl?: string | null;
+  explanation: string;
+  observedAt: string;
+  landmark?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  createdAt: string;
+  isOwnEvidence?: boolean;
+  user?: {
+    id?: string;
+    name: string;
+    role?: string;
+  };
+}
+
+export interface FieldInspectionItem {
+  id: string;
+  complaintId: string;
+  assignedById: string;
+  staffId: string;
+  assignmentNotes?: string | null;
+  status: InspectionStatus;
+  finding?: InspectionFinding | null;
+  inspectionNotes?: string | null;
+  photoUrl?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  inspectedAt?: string | null;
+  assignedAt: string;
+  updatedAt?: string;
+  navigationUrl?: string;
+  staff?: {
+    id?: string;
+    name: string;
+    department?: string | null;
+    role?: string;
+  };
+  assignedBy?: {
+    id?: string;
+    name: string;
+  };
+  complaint?: Complaint;
+}
+
+export interface VerificationDecisionItem {
+  id: string;
+  complaintId: string;
+  adminId: string;
+  decision: OfficialVerificationDecisionType;
+  resultingStatus: GramSureVerificationStatus;
+  remarks: string;
+  inspectionId?: string | null;
+  createdAt: string;
+  admin?: {
+    id?: string;
+    name: string;
+  };
+}
+
+export interface StaffMemberSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  department?: string | null;
 }
 
 export type ComplaintCategory =
@@ -38,6 +154,7 @@ export interface User {
   mobile: string;
   address: string;
   role: UserRole;
+  department?: string | null;
   createdAt: string;
   unreadNotificationsCount?: number;
   totalComplaintsCount?: number;
@@ -74,6 +191,9 @@ export interface Complaint {
   imageUrl?: string | null;
   priority: ComplaintPriority;
   status: ComplaintStatus;
+  verificationStatus?: GramSureVerificationStatus;
+  officialVerificationOutcome?: OfficialVerificationDecisionType | null;
+  officialVerifiedAt?: string | null;
   assignedDepartment?: string | null;
   assignedStaff?: string | null;
   submittedAt: string;
@@ -90,8 +210,13 @@ export interface Complaint {
   feedback?: Feedback | null;
   voteCount?: number;
   userHasVoted?: boolean;
+  userResponseType?: CorroborationResponseType | null;
   isOwnComplaint?: boolean;
   credibility?: ComplaintCredibility;
+  gramSureSummary?: GramSureSummary;
+  supportingEvidence?: SupportingEvidenceItem[];
+  inspections?: FieldInspectionItem[];
+  verificationDecisions?: VerificationDecisionItem[];
 }
 
 export interface NotificationItem {
@@ -110,6 +235,7 @@ export interface PortalStats {
   inProgressComplaints: number;
   pendingComplaints: number;
   assignedComplaints: number;
+  officiallyVerifiedComplaints?: number;
   resolutionRate: number;
 }
 
@@ -125,7 +251,11 @@ export interface AdminDashboardData {
   rejected: number;
   totalCitizens: number;
   totalVotes?: number;
+  totalEvidenceCount?: number;
   communityEscalatedPending?: number;
+  verificationCounts?: Record<GramSureVerificationStatus, number>;
+  pendingInspectionsCount?: number;
+  submittedFindingsCount?: number;
   resolutionRate: number;
   priorityCounts: {
     HIGH: number;

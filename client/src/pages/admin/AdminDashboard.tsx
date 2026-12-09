@@ -19,6 +19,9 @@ import {
   RotateCcw,
   Users,
   ThumbsUp,
+  ShieldCheck,
+  ClipboardCheck,
+  FileCheck2,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { StatCard } from '../../components/common/StatCard';
@@ -318,6 +321,82 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {/* GramSure Verification & Field Inspection Overview */}
+            {data.verificationCounts && (
+              <div className="space-y-2.5 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    GramSure Corroboration &amp; Field Verification Queue
+                  </h2>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {data.totalEvidenceCount ?? 0} supporting citizen evidence submissions attached
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  <Link
+                    to="/admin/complaints?verificationStatus=OFFICIALLY_VERIFIED"
+                    className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 hover:border-emerald-400 transition-all flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="text-[11px] font-bold text-emerald-800 block">
+                        Officially Verified
+                      </span>
+                      <span className="text-2xl font-extrabold text-emerald-950">
+                        {data.verificationCounts.OFFICIALLY_VERIFIED}
+                      </span>
+                    </div>
+                    <ShieldCheck className="w-6 h-6 text-emerald-600" />
+                  </Link>
+
+                  <Link
+                    to="/admin/complaints?verificationStatus=FIELD_VERIFICATION_REQUIRED"
+                    className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 hover:border-amber-400 transition-all flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="text-[11px] font-bold text-amber-800 block">
+                        Needs Field Verification
+                      </span>
+                      <span className="text-2xl font-extrabold text-amber-950">
+                        {data.verificationCounts.FIELD_VERIFICATION_REQUIRED}
+                      </span>
+                    </div>
+                    <ClipboardCheck className="w-6 h-6 text-amber-600" />
+                  </Link>
+
+                  <Link
+                    to="/admin/complaints?verificationStatus=COMMUNITY_CORROBORATED"
+                    className="p-4 rounded-2xl bg-cyan-50/70 border border-cyan-200 hover:border-cyber-cyan transition-all flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="text-[11px] font-bold text-cyber-blue block">
+                        Community Corroborated
+                      </span>
+                      <span className="text-2xl font-extrabold text-slate-900">
+                        {data.verificationCounts.COMMUNITY_CORROBORATED}
+                      </span>
+                    </div>
+                    <Users className="w-6 h-6 text-cyber-blue" />
+                  </Link>
+
+                  <Link
+                    to="/staff/inspections"
+                    className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-cyber-cyan transition-all flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="text-[11px] font-bold text-slate-700 block">
+                        Inspections ({data.submittedFindingsCount ?? 0} Findings Ready)
+                      </span>
+                      <span className="text-2xl font-extrabold text-slate-900">
+                        {data.pendingInspectionsCount ?? 0}{' '}
+                        <span className="text-xs font-semibold text-slate-500">open</span>
+                      </span>
+                    </div>
+                    <FileCheck2 className="w-6 h-6 text-cyber-blue" />
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : null}

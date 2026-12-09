@@ -1,4 +1,12 @@
-import { Complaint, User, NotificationItem } from '../types';
+import {
+  Complaint,
+  CorroborationResponseType,
+  FieldInspectionItem,
+  NotificationItem,
+  SupportingEvidenceItem,
+  User,
+  VerificationDecisionItem,
+} from '../types';
 
 const daysAgoIso = (days: number): string => {
   const d = new Date();
@@ -14,9 +22,46 @@ export const INITIAL_USERS: (User & { password?: string })[] = [
     mobile: '9876543210',
     address: 'Gram Panchayat Bhavan, Main Road, Ward 1',
     role: 'ADMIN',
+    department: 'Administration',
     password: 'Admin@123',
     createdAt: '2026-01-01T08:00:00Z',
     unreadNotificationsCount: 3,
+  },
+  {
+    id: 'usr-staff-1',
+    name: 'Mahesh Jadhav (Junior Engineer)',
+    email: 'mahesh.staff@grampanchayat.gov.in',
+    mobile: '9876543211',
+    address: 'Panchayat Engineering Quarter, Ward 1',
+    role: 'STAFF',
+    department: 'Road Maintenance',
+    password: 'Staff@123',
+    createdAt: '2026-01-05T08:00:00Z',
+    unreadNotificationsCount: 1,
+  },
+  {
+    id: 'usr-staff-2',
+    name: 'Kishore Bhende (Water Works Supervisor)',
+    email: 'kishore.staff@grampanchayat.gov.in',
+    mobile: '9876543212',
+    address: 'Water Tank Compound, Ward 2',
+    role: 'STAFF',
+    department: 'Water Supply',
+    password: 'Staff@123',
+    createdAt: '2026-01-05T08:00:00Z',
+    unreadNotificationsCount: 0,
+  },
+  {
+    id: 'usr-staff-3',
+    name: 'Suresh Patil (Electrical Line Worker)',
+    email: 'suresh.staff@grampanchayat.gov.in',
+    mobile: '9876543213',
+    address: 'Panchayat Maintenance Depot, Ward 3',
+    role: 'STAFF',
+    department: 'Street Lighting',
+    password: 'Staff@123',
+    createdAt: '2026-01-05T08:00:00Z',
+    unreadNotificationsCount: 0,
   },
   {
     id: 'usr-cit-1',
@@ -804,3 +849,131 @@ export const INITIAL_VOTES: Record<string, string[]> = {
   'cmp-011': ['usr-cit-1'],
   'cmp-013': [],
 };
+
+const RESP_CYCLE: CorroborationResponseType[] = [
+  'I_FACE_THIS_TOO',
+  'I_HAVE_SEEN_THIS_ISSUE',
+  'I_LIVE_NEARBY',
+];
+
+export interface MockCorroborationRecord {
+  userId: string;
+  responseType: CorroborationResponseType;
+  isLegacy?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const INITIAL_CORROBORATIONS: Record<string, MockCorroborationRecord[]> = Object.fromEntries(
+  Object.entries(INITIAL_VOTES).map(([cid, userIds], cIdx) => [
+    cid,
+    userIds.map((uid, uIdx) => ({
+      userId: uid,
+      responseType: RESP_CYCLE[(cIdx + uIdx) % RESP_CYCLE.length],
+      isLegacy: false,
+      createdAt: daysAgoIso(1),
+      updatedAt: daysAgoIso(1),
+    })),
+  ])
+);
+
+export const INITIAL_SUPPORTING_EVIDENCE: SupportingEvidenceItem[] = [
+  {
+    id: 'ev-demo-1',
+    complaintId: 'cmp-017',
+    imageUrl: '/samples/road-damage.svg',
+    explanation: 'Morning school bus had to mount the dirt shoulder because rainwater filled the sunken edge.',
+    observedAt: daysAgoIso(1),
+    landmark: 'Outside ZP Primary School Bus Stop, Ward 4',
+    latitude: 18.5285,
+    longitude: 73.8595,
+    createdAt: daysAgoIso(1),
+    user: { id: 'usr-cit-2', name: 'Sunita Sharma', role: 'CITIZEN' },
+  },
+  {
+    id: 'ev-demo-2',
+    complaintId: 'cmp-017',
+    imageUrl: null,
+    explanation: 'Observed cyclists slipping near the sunken asphalt patch at 8:30 AM.',
+    observedAt: daysAgoIso(1),
+    landmark: 'School Crossing North Corner',
+    latitude: 18.5283,
+    longitude: 73.8592,
+    createdAt: daysAgoIso(1),
+    user: { id: 'usr-cit-5', name: 'Anand Deshmukh', role: 'CITIZEN' },
+  },
+  {
+    id: 'ev-demo-3',
+    complaintId: 'cmp-007',
+    imageUrl: '/samples/water-leakage.svg',
+    explanation: 'Collected sample from Ward 2 public standpost showing muddy sedimentation during morning supply.',
+    observedAt: daysAgoIso(1),
+    landmark: 'Gandhi Chowk Standpost, Ward 2',
+    latitude: 18.5246,
+    longitude: 73.8515,
+    createdAt: daysAgoIso(1),
+    user: { id: 'usr-cit-1', name: 'Ramesh Patil', role: 'CITIZEN' },
+  },
+];
+
+export const INITIAL_INSPECTIONS: FieldInspectionItem[] = [
+  {
+    id: 'ins-demo-1',
+    complaintId: 'cmp-017',
+    assignedById: 'usr-admin-1',
+    staffId: 'usr-staff-1',
+    assignmentNotes: 'Inspect depth of road subsidence outside primary school gate and check drainage undercut.',
+    status: 'ASSIGNED',
+    assignedAt: daysAgoIso(1),
+    staff: { id: 'usr-staff-1', name: 'Mahesh Jadhav (Junior Engineer)', department: 'Road Maintenance', role: 'STAFF' },
+    assignedBy: { id: 'usr-admin-1', name: 'Panchayat Officer Rajesh Shinde' },
+  },
+  {
+    id: 'ins-demo-2',
+    complaintId: 'cmp-003',
+    assignedById: 'usr-admin-1',
+    staffId: 'usr-staff-2',
+    assignmentNotes: 'Verify underground feeder pipe fracture and check pressure drop along Lane 4.',
+    status: 'SUBMITTED',
+    finding: 'CONFIRMED',
+    inspectionNotes: 'Inspected trench near House #18; 4-inch joint crack confirmed during morning valve test.',
+    photoUrl: '/samples/water-leakage.svg',
+    latitude: 18.5191,
+    longitude: 73.8621,
+    inspectedAt: daysAgoIso(3),
+    assignedAt: daysAgoIso(4),
+    staff: { id: 'usr-staff-2', name: 'Kishore Bhende (Water Works Supervisor)', department: 'Water Supply', role: 'STAFF' },
+    assignedBy: { id: 'usr-admin-1', name: 'Panchayat Officer Rajesh Shinde' },
+  },
+  {
+    id: 'ins-demo-3',
+    complaintId: 'cmp-001',
+    assignedById: 'usr-admin-1',
+    staffId: 'usr-staff-1',
+    assignmentNotes: 'Verify pothole severity at market road entrance.',
+    status: 'REVIEWED',
+    finding: 'CONFIRMED',
+    inspectionNotes: '3 major potholes measured (18cm depth) blocking vegetable market entrance.',
+    photoUrl: '/samples/road-damage.svg',
+    latitude: 18.5204,
+    longitude: 73.8567,
+    inspectedAt: daysAgoIso(10),
+    assignedAt: daysAgoIso(11),
+    staff: { id: 'usr-staff-1', name: 'Mahesh Jadhav (Junior Engineer)', department: 'Road Maintenance', role: 'STAFF' },
+    assignedBy: { id: 'usr-admin-1', name: 'Panchayat Officer Rajesh Shinde' },
+  },
+];
+
+export const INITIAL_VERIFICATION_DECISIONS: VerificationDecisionItem[] = [
+  {
+    id: 'vd-demo-1',
+    complaintId: 'cmp-001',
+    adminId: 'usr-admin-1',
+    decision: 'OFFICIALLY_VERIFIED',
+    resultingStatus: 'OFFICIALLY_VERIFIED',
+    remarks: 'Site inspection confirmed severe road damage along market approach. Certified for Road Maintenance work.',
+    inspectionId: 'ins-demo-3',
+    createdAt: daysAgoIso(10),
+    admin: { id: 'usr-admin-1', name: 'Panchayat Officer Rajesh Shinde' },
+  },
+];

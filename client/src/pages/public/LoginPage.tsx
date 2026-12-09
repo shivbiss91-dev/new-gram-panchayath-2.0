@@ -31,10 +31,18 @@ export const LoginPage: React.FC = () => {
       const user = await login(identifier.trim(), password);
       success(`Welcome back, ${user.name}!`);
 
-      if (from) {
+      const roleMatchesFrom =
+        Boolean(from) &&
+        !(from!.startsWith('/admin') && user.role !== 'ADMIN') &&
+        !(from!.startsWith('/staff') && user.role !== 'STAFF') &&
+        !(from!.startsWith('/citizen') && user.role !== 'CITIZEN');
+
+      if (roleMatchesFrom && from) {
         navigate(from, { replace: true });
       } else if (user.role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true });
+      } else if (user.role === 'STAFF') {
+        navigate('/staff/inspections', { replace: true });
       } else {
         navigate('/citizen/dashboard', { replace: true });
       }
@@ -46,10 +54,13 @@ export const LoginPage: React.FC = () => {
   };
 
   // Quick 1-click test credential fill for development & grading
-  const fillDemoAccount = (type: 'citizen' | 'admin') => {
+  const fillDemoAccount = (type: 'citizen' | 'staff' | 'admin') => {
     if (type === 'admin') {
       setIdentifier('admin@grampanchayat.gov.in');
       setPassword('Admin@123');
+    } else if (type === 'staff') {
+      setIdentifier('mahesh.staff@grampanchayat.gov.in');
+      setPassword('Staff@123');
     } else {
       setIdentifier('ramesh.patil@example.com');
       setPassword('Citizen@123');
@@ -68,7 +79,7 @@ export const LoginPage: React.FC = () => {
             Portal Sign In
           </h2>
           <p className="text-xs text-slate-500">
-            Log in to access your complaints, track resolution, or manage Panchayat services.
+            Log in to access your complaints, field inspections, or Panchayat management services.
           </p>
         </div>
 
@@ -80,21 +91,29 @@ export const LoginPage: React.FC = () => {
               Demo Credentials (1-Click Fill):
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-3 gap-2 pt-1">
             <button
               type="button"
               onClick={() => fillDemoAccount('citizen')}
-              className="py-1.5 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-cyber-cyan text-left text-[11px] transition-colors"
+              className="py-1.5 px-2 rounded-xl bg-white border border-slate-200 hover:border-cyber-cyan text-left text-[11px] transition-colors"
             >
-              <span className="font-bold text-slate-800 block">Citizen Demo</span>
+              <span className="font-bold text-slate-800 block">Citizen</span>
               <span className="text-slate-400 block truncate">ramesh.patil@...</span>
             </button>
             <button
               type="button"
-              onClick={() => fillDemoAccount('admin')}
-              className="py-1.5 px-2.5 rounded-xl bg-cyber-dark text-white border border-cyber-cyan/30 hover:border-cyber-cyan text-left text-[11px] transition-colors"
+              onClick={() => fillDemoAccount('staff')}
+              className="py-1.5 px-2 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-left text-[11px] transition-colors"
             >
-              <span className="font-bold text-cyber-cyan block">Admin Officer</span>
+              <span className="font-bold text-amber-800 block">Field Staff</span>
+              <span className="text-amber-600 block truncate">mahesh.staff@...</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemoAccount('admin')}
+              className="py-1.5 px-2 rounded-xl bg-cyber-dark text-white border border-cyber-cyan/30 hover:border-cyber-cyan text-left text-[11px] transition-colors"
+            >
+              <span className="font-bold text-cyber-cyan block">Admin</span>
               <span className="text-slate-300 block truncate">admin@grampan...</span>
             </button>
           </div>

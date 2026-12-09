@@ -14,64 +14,148 @@ model User {
   mobile       String         @unique
   passwordHash String
   address      String
-  role         String         @default("CITIZEN") // "CITIZEN" | "ADMIN"
+  role         String         @default("CITIZEN") // "CITIZEN" | "STAFF" | "ADMIN"
+  department   String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  complaints    Complaint[]
-  votes         ComplaintVote[]
-  notifications Notification[]
-  feedback      Feedback[]
+  complaints            Complaint[]
+  votes                 ComplaintVote[]
+  supportingEvidence    SupportingEvidence[]
+  assignedInspections   FieldInspection[]      @relation("InspectionStaff")
+  requestedInspections  FieldInspection[]      @relation("InspectionAssignedBy")
+  verificationDecisions VerificationDecision[]
+  notifications         Notification[]
+  feedback              Feedback[]
 
   @@map("users")
 }
 
 model Complaint {
-  id                 String                  @id @default(uuid())
-  complaintNumber    String                  @unique // e.g. GP-2026-0001
-  userId             String
-  category           String
-  title              String
-  description        String
-  location           String
-  latitude           Float?
-  longitude          Float?
-  imageUrl           String?
-  priority           String                  @default("MEDIUM") // HIGH, MEDIUM, LOW
-  status             String                  @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, ASSIGNED, IN_PROGRESS, RESOLVED, REJECTED
-  assignedDepartment String?
-  assignedStaff      String?
-  submittedAt        DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  resolvedAt         DateTime?
+  id                          String                   @id @default(uuid())
+  complaintNumber             String                   @unique // e.g. GP-2026-0001
+  userId                      String
+  category                    String
+  title                       String
+  description                 String
+  location                    String
+  latitude                    Float?
+  longitude                   Float?
+  imageUrl                    String?
+  priority                    String                   @default("MEDIUM") // HIGH, MEDIUM, LOW
+  status                      String                   @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, ASSIGNED, IN_PROGRESS, RESOLVED, REJECTED
+  verificationStatus          String                   @default("AWAITING_COMMUNITY_INPUT") // AWAITING_COMMUNITY_INPUT, COMMUNITY_CORROBORATED, FIELD_VERIFICATION_REQUIRED, OFFICIALLY_VERIFIED
+  officialVerificationOutcome String?                  // OFFICIALLY_VERIFIED, REINSPECTION_REQUESTED, INCONCLUSIVE
+  officialVerifiedAt          DateTime?
+  officialVerifiedById        String?
+  assignedDepartment          String?
+  assignedStaff               String?
+  submittedAt                 DateTime                 @default(now())
+  updatedAt                   DateTime                 @updatedAt
+  resolvedAt                  DateTime?
 
-  user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  votes         ComplaintVote[]
-  statusHistory ComplaintStatusHistory[]
-  notifications Notification[]
-  feedback      Feedback?
+  user                  User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes                 ComplaintVote[]
+  supportingEvidence    SupportingEvidence[]
+  inspections           FieldInspection[]
+  verificationDecisions VerificationDecision[]
+  statusHistory         ComplaintStatusHistory[]
+  notifications         Notification[]
+  feedback              Feedback?
 
   @@index([userId])
   @@index([status])
   @@index([priority])
+  @@index([verificationStatus])
   @@index([category])
   @@index([submittedAt])
   @@map("complaints")
 }
 
 model ComplaintVote {
-  id          String    @id @default(uuid())
-  complaintId String
-  userId      String
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(uuid())
+  complaintId  String
+  userId       String
+  responseType String    @default("I_FACE_THIS_TOO") // I_FACE_THIS_TOO | I_HAVE_SEEN_THIS_ISSUE | I_LIVE_NEARBY
+  isLegacy     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
 
-  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  complaint    Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([complaintId, userId])
   @@index([complaintId])
   @@index([userId])
+  @@index([responseType])
   @@map("complaint_votes")
+}
+
+model SupportingEvidence {
+  id          String    @id @default(uuid())
+  complaintId String
+  userId      String
+  imageUrl    String?
+  explanation String
+  observedAt  DateTime
+  landmark    String?
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("supporting_evidence")
+}
+
+model FieldInspection {
+  id              String    @id @default(uuid())
+  complaintId     String
+  assignedById    String
+  staffId         String
+  assignmentNotes String?
+  status          String    @default("ASSIGNED") // ASSIGNED | SUBMITTED | REVIEWED
+  finding         String?   // CONFIRMED | PARTIALLY_CONFIRMED | NOT_FOUND
+  inspectionNotes String?
+  photoUrl        String?
+  latitude        Float?
+  longitude       Float?
+  inspectedAt     DateTime?
+  assignedAt      DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  complaint       Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  assignedBy      User      @relation("InspectionAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  staff           User      @relation("InspectionStaff", fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([complaintId])
+  @@index([staffId])
+  @@index([status])
+  @@map("field_inspections")
+}
+
+model VerificationDecision {
+  id              String    @id @default(uuid())
+  complaintId     String
+  adminId         String
+  decision        String    // OFFICIALLY_VERIFIED | REINSPECTION_REQUESTED | INCONCLUSIVE
+  resultingStatus String    // OFFICIALLY_VERIFIED | FIELD_VERIFICATION_REQUIRED
+  remarks         String
+  inspectionId    String?
+  createdAt       DateTime  @default(now())
+
+  complaint       Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  admin           User      @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([complaintId])
+  @@index([adminId])
+  @@index([createdAt])
+  @@map("verification_decisions")
 }
 
 model ComplaintStatusHistory {

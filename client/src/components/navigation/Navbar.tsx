@@ -170,7 +170,13 @@ export const Navbar: React.FC = () => {
                     </div>
                     <div className="p-2 bg-slate-50 border-t border-slate-100 text-center">
                       <Link
-                        to={user.role === 'ADMIN' ? '/admin/dashboard' : '/citizen/notifications'}
+                        to={
+                          user.role === 'ADMIN'
+                            ? '/admin/dashboard'
+                            : user.role === 'STAFF'
+                            ? '/staff/inspections'
+                            : '/citizen/notifications'
+                        }
                         className="text-xs font-semibold text-cyber-blue hover:underline"
                         onClick={() => setNotificationsOpen(false)}
                       >
@@ -183,7 +189,13 @@ export const Navbar: React.FC = () => {
 
               {/* User Dashboard Link */}
               <Link
-                to={user.role === 'ADMIN' ? '/admin/dashboard' : '/citizen/dashboard'}
+                to={
+                  user.role === 'ADMIN'
+                    ? '/admin/dashboard'
+                    : user.role === 'STAFF'
+                    ? '/staff/inspections'
+                    : '/citizen/dashboard'
+                }
                 className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-cyber-dark border border-cyber-cyan/30 hover:border-cyber-cyan transition-colors"
               >
                 <div className="w-8 h-8 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 flex items-center justify-center text-cyber-cyan font-bold text-xs">
@@ -194,7 +206,11 @@ export const Navbar: React.FC = () => {
                     {user.name}
                   </span>
                   <span className="text-[10px] font-semibold text-cyber-cyan">
-                    {user.role === 'ADMIN' ? 'Officer' : 'Citizen'}
+                    {user.role === 'ADMIN'
+                      ? 'Officer'
+                      : user.role === 'STAFF'
+                      ? 'Inspector'
+                      : 'Citizen'}
                   </span>
                 </div>
               </Link>
@@ -277,10 +293,21 @@ export const Navbar: React.FC = () => {
             {isAuthenticated && user ? (
               <>
                 <Link
-                  to={user.role === 'ADMIN' ? '/admin/dashboard' : '/citizen/dashboard'}
+                  to={
+                    user.role === 'ADMIN'
+                      ? '/admin/dashboard'
+                      : user.role === 'STAFF'
+                      ? '/staff/inspections'
+                      : '/citizen/dashboard'
+                  }
                   className="block w-full py-2.5 px-4 text-center rounded-xl bg-gradient-to-r from-cyber-cyan to-cyber-blue text-cyber-deep font-bold text-sm shadow-sm"
                 >
-                  Go to {user.role === 'ADMIN' ? 'Admin Portal' : 'My Dashboard'}
+                  Go to{' '}
+                  {user.role === 'ADMIN'
+                    ? 'Admin Portal'
+                    : user.role === 'STAFF'
+                    ? 'Field Inspections'
+                    : 'My Dashboard'}
                 </Link>
                 <button
                   type="button"

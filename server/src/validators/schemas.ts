@@ -21,6 +21,31 @@ export const COMPLAINT_STATUSES = [
 
 export const COMPLAINT_PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'] as const;
 
+export const CORROBORATION_RESPONSE_TYPES = [
+  'I_FACE_THIS_TOO',
+  'I_HAVE_SEEN_THIS_ISSUE',
+  'I_LIVE_NEARBY',
+] as const;
+
+export const VERIFICATION_STATUS_VALUES = [
+  'AWAITING_COMMUNITY_INPUT',
+  'COMMUNITY_CORROBORATED',
+  'FIELD_VERIFICATION_REQUIRED',
+  'OFFICIALLY_VERIFIED',
+] as const;
+
+export const INSPECTION_FINDINGS = [
+  'CONFIRMED',
+  'PARTIALLY_CONFIRMED',
+  'NOT_FOUND',
+] as const;
+
+export const OFFICIAL_VERIFICATION_DECISIONS = [
+  'OFFICIALLY_VERIFIED',
+  'REINSPECTION_REQUESTED',
+  'INCONCLUSIVE',
+] as const;
+
 export const DEPARTMENTS = [
   'Road Maintenance',
   'Water Supply',
@@ -106,4 +131,88 @@ export const updateProfileSchema = z.object({
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
   newPassword: z.string().min(6, 'New password must be at least 6 characters').max(100),
+});
+
+const optionalCoordinate = (min: number, max: number, label: string) =>
+  z.preprocess(
+    (val) => (val === '' || val === undefined || val === null ? undefined : Number(val)),
+    z.number().min(min, `${label} out of range`).max(max, `${label} out of range`).optional()
+  );
+
+export const corroborateSchema = z.object({
+  responseType: z.preprocess(
+    (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+    z.enum(CORROBORATION_RESPONSE_TYPES, {
+      errorMap: () => ({
+        message: 'Response type must be I_FACE_THIS_TOO, I_HAVE_SEEN_THIS_ISSUE, or I_LIVE_NEARBY',
+      }),
+    })
+  ),
+});
+
+export const supportingEvidenceSchema = z.object({
+  explanation: z
+    .string()
+    .trim()
+    .min(10, 'Explanation must be at least 10 characters')
+    .max(1000, 'Explanation cannot exceed 1000 characters'),
+  observedAt: z
+    .string()
+    .trim()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Please provide a valid observation date and time')
+    .refine(
+      (v) => new Date(v).getTime() <= Date.now() + 15 * 60 * 1000,
+      'Observation time cannot be in the future'
+    ),
+  landmark: z.string().trim().max(250, 'Landmark cannot exceed 250 characters').optional(),
+  latitude: optionalCoordinate(-90, 90, 'Latitude'),
+  longitude: optionalCoordinate(-180, 180, 'Longitude'),
+});
+
+export const assignInspectionSchema = z.object({
+  staffId: z.string().trim().min(1, 'Authorised field staff member is required'),
+  assignmentNotes: z.string().trim().max(500, 'Notes cannot exceed 500 characters').optional(),
+});
+
+export const submitInspectionFindingSchema = z.object({
+  finding: z.preprocess(
+    (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+    z.enum(INSPECTION_FINDINGS, {
+      errorMap: () => ({
+        message: 'Finding must be CONFIRMED, PARTIALLY_CONFIRMED, or NOT_FOUND',
+      }),
+    })
+  ),
+  inspectionNotes: z
+    .string()
+    .trim()
+    .min(10, 'Inspection notes must be at least 10 characters')
+    .max(1500, 'Inspection notes cannot exceed 1500 characters'),
+  inspectedAt: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (v) => !v || !Number.isNaN(Date.parse(v)),
+      'Please provide a valid inspection date and time'
+    ),
+  latitude: optionalCoordinate(-90, 90, 'Latitude'),
+  longitude: optionalCoordinate(-180, 180, 'Longitude'),
+});
+
+export const officialVerificationSchema = z.object({
+  decision: z.preprocess(
+    (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+    z.enum(OFFICIAL_VERIFICATION_DECISIONS, {
+      errorMap: () => ({
+        message: 'Decision must be OFFICIALLY_VERIFIED, REINSPECTION_REQUESTED, or INCONCLUSIVE',
+      }),
+    })
+  ),
+  remarks: z
+    .string()
+    .trim()
+    .min(8, 'Official verification remarks (at least 8 characters) are required')
+    .max(1000, 'Remarks cannot exceed 1000 characters'),
+  inspectionId: z.string().trim().optional(),
 });

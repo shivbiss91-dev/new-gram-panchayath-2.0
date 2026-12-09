@@ -9,12 +9,16 @@ async function main() {
   // Clean existing records in sequence
   await prisma.feedback.deleteMany();
   await prisma.notification.deleteMany();
+  await prisma.verificationDecision.deleteMany();
+  await prisma.fieldInspection.deleteMany();
+  await prisma.supportingEvidence.deleteMany();
   await prisma.complaintVote.deleteMany();
   await prisma.complaintStatusHistory.deleteMany();
   await prisma.complaint.deleteMany();
   await prisma.user.deleteMany();
 
   const passwordHash = await bcrypt.hash('Admin@123', 10);
+  const staffPasswordHash = await bcrypt.hash('Staff@123', 10);
   const citizenPasswordHash = await bcrypt.hash('Citizen@123', 10);
 
   // 1. Create Admin Officer
@@ -26,10 +30,49 @@ async function main() {
       passwordHash,
       address: 'Gram Panchayat Bhavan, Main Road, Ward 1',
       role: 'ADMIN',
+      department: 'Administration',
     },
   });
 
   console.log(`✅ Created Admin user: ${admin.email}`);
+
+  // 1b. Create Authorised Field Verification Staff
+  const staffData = [
+    {
+      name: 'Mahesh Jadhav (Junior Engineer)',
+      email: 'mahesh.staff@grampanchayat.gov.in',
+      mobile: '9876543211',
+      passwordHash: staffPasswordHash,
+      address: 'Panchayat Engineering Quarter, Ward 1',
+      role: 'STAFF',
+      department: 'Road Maintenance',
+    },
+    {
+      name: 'Kishore Bhende (Water Works Supervisor)',
+      email: 'kishore.staff@grampanchayat.gov.in',
+      mobile: '9876543212',
+      passwordHash: staffPasswordHash,
+      address: 'Water Tank Compound, Ward 2',
+      role: 'STAFF',
+      department: 'Water Supply',
+    },
+    {
+      name: 'Suresh Patil (Electrical Line Worker)',
+      email: 'suresh.staff@grampanchayat.gov.in',
+      mobile: '9876543213',
+      passwordHash: staffPasswordHash,
+      address: 'Panchayat Maintenance Depot, Ward 3',
+      role: 'STAFF',
+      department: 'Street Lighting',
+    },
+  ];
+
+  const createdStaff = [];
+  for (const s of staffData) {
+    const st = await prisma.user.create({ data: s });
+    createdStaff.push(st);
+    console.log(`✅ Created Staff: ${st.name} (${st.email})`);
+  }
 
   // 2. Create Citizens
   const citizensData = [
@@ -1071,7 +1114,7 @@ async function main() {
     console.log(`✅ Seeded complaint ${c.complaintNumber} (${c.priority} | ${c.category} - ${c.status})`);
   }
 
-  // 4. Seed Community Confirmation Votes (never self-voting)
+  // 4. Seed GramSure Structured Corroboration Votes (never self-voting)
   const targetVotesByNumber: Record<string, number> = {
     'GP-2026-0017': 9, // High-visibility road damage near school
     'GP-2026-0007': 8, // Contaminated tap water supply
@@ -1082,6 +1125,8 @@ async function main() {
     'GP-2026-0012': 5, // Pending urgent community issue
     'GP-2026-0018': 5,
   };
+
+  const responseTypes = ['I_FACE_THIS_TOO', 'I_HAVE_SEEN_THIS_ISSUE', 'I_LIVE_NEARBY'] as const;
 
   let totalVotesSeeded = 0;
   for (let i = 0; i < createdComplaints.length; i++) {
@@ -1100,17 +1145,189 @@ async function main() {
     }
 
     const voters = createdCitizens.filter((u) => u.id !== comp.userId).slice(0, desiredVotes);
-    for (const voter of voters) {
+    for (let vIdx = 0; vIdx < voters.length; vIdx++) {
+      const voter = voters[vIdx];
       await prisma.complaintVote.create({
         data: {
           complaintId: comp.id,
           userId: voter.id,
+          responseType: responseTypes[(i + vIdx) % responseTypes.length],
+          isLegacy: false,
         },
       });
       totalVotesSeeded++;
     }
   }
-  console.log(`✅ Seeded ${totalVotesSeeded} community verification votes across complaints`);
+  console.log(`✅ Seeded ${totalVotesSeeded} structured corroboration responses`);
+
+  // 5. Seed Supporting Evidence, Field Inspections & Official Verification Decisions
+  const byNum = new Map(createdComplaints.map((c) => [c.complaintNumber, c]));
+
+  const gp0017 = byNum.get('GP-2026-0017');
+  if (gp0017) {
+    await prisma.supportingEvidence.createMany({
+      data: [
+        {
+          complaintId: gp0017.id,
+          userId: createdCitizens[0].id,
+          imageUrl: '/samples/road-damage.svg',
+          explanation: 'Morning school bus had to mount the dirt shoulder because water filled the sunken asphalt edge.',
+          observedAt: daysAgo(1),
+          landmark: 'Outside ZP Primary School Bus Stop, Ward 4',
+          latitude: 18.5285,
+          longitude: 73.8595,
+        },
+        {
+          complaintId: gp0017.id,
+          userId: createdCitizens[5].id,
+          imageUrl: null,
+          explanation: 'Observed cyclists slipping near the sunken tar patch around 8:30 AM before school assembly.',
+          observedAt: daysAgo(1),
+          landmark: 'School Crossing North Corner',
+          latitude: 18.5283,
+          longitude: 73.8592,
+        },
+      ],
+    });
+
+    await prisma.fieldInspection.create({
+      data: {
+        complaintId: gp0017.id,
+        assignedById: admin.id,
+        staffId: createdStaff[0].id, // Mahesh Jadhav
+        assignmentNotes: 'Inspect depth of road subsidence outside primary school gate and check drainage undercut.',
+        status: 'ASSIGNED',
+      },
+    });
+    await prisma.complaint.update({
+      where: { id: gp0017.id },
+      data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+    });
+  }
+
+  const gp0007 = byNum.get('GP-2026-0007');
+  if (gp0007) {
+    await prisma.supportingEvidence.create({
+      data: {
+        complaintId: gp0007.id,
+        userId: createdCitizens[0].id,
+        imageUrl: '/samples/water-leakage.svg',
+        explanation: 'Collected sample from Ward 2 public standpost showing cloudy yellow water during 7 AM supply.',
+        observedAt: daysAgo(1),
+        landmark: 'Gandhi Chowk Standpost, Ward 2',
+        latitude: 18.5246,
+        longitude: 73.8515,
+      },
+    });
+    await prisma.complaint.update({
+      where: { id: gp0007.id },
+      data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+    });
+  }
+
+  const gp0003 = byNum.get('GP-2026-0003');
+  if (gp0003) {
+    await prisma.fieldInspection.create({
+      data: {
+        complaintId: gp0003.id,
+        assignedById: admin.id,
+        staffId: createdStaff[1].id, // Kishore Bhende
+        assignmentNotes: 'Verify underground feeder pipe fracture and check pressure drop along Lane 4.',
+        status: 'SUBMITTED',
+        finding: 'CONFIRMED',
+        inspectionNotes: 'Inspected trench near House #18; 4-inch joint crack confirmed during morning valve pressure test.',
+        photoUrl: '/samples/water-leakage.svg',
+        latitude: 18.5191,
+        longitude: 73.8621,
+        inspectedAt: daysAgo(3),
+      },
+    });
+    await prisma.complaint.update({
+      where: { id: gp0003.id },
+      data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+    });
+  }
+
+  const gp0008 = byNum.get('GP-2026-0008');
+  if (gp0008) {
+    await prisma.fieldInspection.create({
+      data: {
+        complaintId: gp0008.id,
+        assignedById: admin.id,
+        staffId: createdStaff[2].id, // Suresh Patil
+        assignmentNotes: 'Check junction box sparks reported by Ward residents.',
+        status: 'SUBMITTED',
+        finding: 'CONFIRMED',
+        inspectionNotes: 'Moisture ingress inside corroded street-light distribution box confirmed.',
+        photoUrl: '/samples/street-light.svg',
+        latitude: 18.5222,
+        longitude: 73.8548,
+        inspectedAt: daysAgo(2),
+      },
+    });
+    await prisma.complaint.update({
+      where: { id: gp0008.id },
+      data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+    });
+  }
+
+  const gp0001 = byNum.get('GP-2026-0001');
+  if (gp0001) {
+    const revIns = await prisma.fieldInspection.create({
+      data: {
+        complaintId: gp0001.id,
+        assignedById: admin.id,
+        staffId: createdStaff[0].id,
+        assignmentNotes: 'Verify pothole severity at market road entrance.',
+        status: 'REVIEWED',
+        finding: 'CONFIRMED',
+        inspectionNotes: '3 major potholes measured (18cm depth) blocking vegetable market entrance.',
+        photoUrl: '/samples/road-damage.svg',
+        latitude: 18.5204,
+        longitude: 73.8567,
+        inspectedAt: daysAgo(10),
+      },
+    });
+    await prisma.verificationDecision.create({
+      data: {
+        complaintId: gp0001.id,
+        adminId: admin.id,
+        decision: 'OFFICIALLY_VERIFIED',
+        resultingStatus: 'OFFICIALLY_VERIFIED',
+        remarks: 'Site inspection confirmed severe road damage along market approach. Certified for Road Maintenance work.',
+        inspectionId: revIns.id,
+        createdAt: daysAgo(10),
+      },
+    });
+    await prisma.complaint.update({
+      where: { id: gp0001.id },
+      data: {
+        verificationStatus: 'OFFICIALLY_VERIFIED',
+        officialVerificationOutcome: 'OFFICIALLY_VERIFIED',
+        officialVerifiedAt: daysAgo(10),
+        officialVerifiedById: admin.id,
+      },
+    });
+  }
+
+  // Update verificationStatus for remaining corroborated complaints with 3-4 votes
+  for (const comp of createdComplaints) {
+    if (['GP-2026-0017', 'GP-2026-0007', 'GP-2026-0003', 'GP-2026-0008', 'GP-2026-0001'].includes(comp.complaintNumber)) {
+      continue;
+    }
+    const vCount = await prisma.complaintVote.count({ where: { complaintId: comp.id } });
+    if (vCount >= 5 && comp.status !== 'RESOLVED' && comp.status !== 'REJECTED') {
+      await prisma.complaint.update({
+        where: { id: comp.id },
+        data: { verificationStatus: 'FIELD_VERIFICATION_REQUIRED' },
+      });
+    } else if (vCount >= 3) {
+      await prisma.complaint.update({
+        where: { id: comp.id },
+        data: { verificationStatus: 'COMMUNITY_CORROBORATED' },
+      });
+    }
+  }
 
   console.log('🎉 Database seeding completed successfully!');
 }

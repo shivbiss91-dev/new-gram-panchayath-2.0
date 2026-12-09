@@ -16,6 +16,7 @@ import {
   BarChart3,
   ChevronRight,
   ThumbsUp,
+  ClipboardCheck,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -27,15 +28,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const navigate = useNavigate();
 
   const isAdmin = user?.role === 'ADMIN';
+  const isStaff = user?.role === 'STAFF';
 
   const citizenNavItems = [
     { label: 'Dashboard', path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { label: 'Submit Complaint', path: '/citizen/complaints/new', icon: <PlusCircle className="w-5 h-5" /> },
     { label: 'My Complaints', path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
-    { label: 'Community Votes', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
+    { label: 'GramSure Issues', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
     { label: 'Track Complaint', path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
     { label: 'Notifications', path: '/citizen/notifications', icon: <Bell className="w-5 h-5" /> },
     { label: 'Profile Settings', path: '/citizen/profile', icon: <User className="w-5 h-5" /> },
+  ];
+
+  const staffNavItems = [
+    { label: 'Field Inspections', path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
+    { label: 'Community Portal', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
+    { label: 'Profile Settings', path: '/staff/profile', icon: <User className="w-5 h-5" /> },
   ];
 
   const adminNavItems = [
@@ -48,7 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
     { label: 'Admin Profile', path: '/admin/profile', icon: <User className="w-5 h-5" /> },
   ];
 
-  const navItems = isAdmin ? adminNavItems : citizenNavItems;
+  const navItems = isAdmin ? adminNavItems : isStaff ? staffNavItems : citizenNavItems;
 
   const handleLogout = () => {
     logout();
@@ -68,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
             GRAM PANCHAYAT
           </span>
           <span className="text-[11px] font-semibold text-cyber-cyan">
-            {isAdmin ? 'ADMIN CONSOLE' : 'CITIZEN PORTAL'}
+            {isAdmin ? 'ADMIN CONSOLE' : isStaff ? 'FIELD INSPECTOR' : 'CITIZEN PORTAL'}
           </span>
         </div>
       </div>
@@ -77,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         <div className="px-3 mb-2">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-            {isAdmin ? 'Administration' : 'Services'}
+            {isAdmin ? 'Administration' : isStaff ? 'Field Operations' : 'Services'}
           </span>
         </div>
 

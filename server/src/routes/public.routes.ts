@@ -3,20 +3,105 @@ import prisma from '../database';
 import { optionalAuthenticate } from '../middleware/auth';
 import { AuthenticatedRequest } from '../types';
 import { buildComplaintWhere } from '../utils/complaintFilters';
-import { attachVoteMetadata, computeComplaintCredibility } from '../utils/complaintCredibility';
+import { attachVoteMetadata } from '../utils/complaintCredibility';
 
 const router = Router();
+
+const PUBLIC_GRAMSURE_SELECT = {
+  id: true,
+  complaintNumber: true,
+  userId: true,
+  category: true,
+  title: true,
+  description: true,
+  location: true,
+  latitude: true,
+  longitude: true,
+  imageUrl: true,
+  priority: true,
+  status: true,
+  verificationStatus: true,
+  officialVerificationOutcome: true,
+  officialVerifiedAt: true,
+  assignedDepartment: true,
+  submittedAt: true,
+  updatedAt: true,
+  resolvedAt: true,
+  votes: {
+    select: {
+      userId: true,
+      responseType: true,
+      isLegacy: true,
+    },
+  },
+  supportingEvidence: {
+    orderBy: { createdAt: 'desc' as const },
+    select: {
+      id: true,
+      userId: true,
+      imageUrl: true,
+      explanation: true,
+      observedAt: true,
+      landmark: true,
+      latitude: true,
+      longitude: true,
+      createdAt: true,
+      user: {
+        select: {
+          name: true,
+          role: true,
+        },
+      },
+    },
+  },
+  inspections: {
+    orderBy: { assignedAt: 'desc' as const },
+    select: {
+      id: true,
+      status: true,
+      finding: true,
+      inspectionNotes: true,
+      photoUrl: true,
+      latitude: true,
+      longitude: true,
+      inspectedAt: true,
+      assignedAt: true,
+      staff: {
+        select: {
+          name: true,
+          department: true,
+        },
+      },
+    },
+  },
+  verificationDecisions: {
+    orderBy: { createdAt: 'desc' as const },
+    select: {
+      id: true,
+      decision: true,
+      resultingStatus: true,
+      remarks: true,
+      createdAt: true,
+      admin: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  },
+};
 
 // GET /api/public/stats - Real portal statistics for landing page
 router.get('/stats', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const [total, resolved, inProgress, pending, underReview, assigned] = await Promise.all([
+    const [total, resolved, inProgress, pending, underReview, assigned, officiallyVerified] = await Promise.all([
       prisma.complaint.count(),
       prisma.complaint.count({ where: { status: 'RESOLVED' } }),
       prisma.complaint.count({ where: { status: 'IN_PROGRESS' } }),
       prisma.complaint.count({ where: { status: 'SUBMITTED' } }),
       prisma.complaint.count({ where: { status: 'UNDER_REVIEW' } }),
       prisma.complaint.count({ where: { status: 'ASSIGNED' } }),
+      prisma.complaint.count({ where: { verificationStatus: 'OFFICIALLY_VERIFIED' } }),
     ]);
 
     res.json({
@@ -27,6 +112,7 @@ router.get('/stats', async (_req: Request, res: Response): Promise<void> => {
         inProgressComplaints: inProgress,
         pendingComplaints: pending + underReview,
         assignedComplaints: assigned,
+        officiallyVerifiedComplaints: officiallyVerified,
         resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
       },
     });
@@ -50,10 +136,8 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
 
     const complaint = await prisma.complaint.findUnique({
       where: { complaintNumber: rawNumber },
-      include: {
-        _count: {
-          select: { votes: true },
-        },
+      select: {
+        ...PUBLIC_GRAMSURE_SELECT,
         statusHistory: {
           orderBy: { createdAt: 'asc' },
           select: {
@@ -82,36 +166,15 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
       return;
     }
 
-    const voteCount = complaint._count?.votes ?? 0;
-    const credibility = computeComplaintCredibility({
-      voteCount,
-      imageUrl: complaint.imageUrl,
-      latitude: complaint.latitude,
-      longitude: complaint.longitude,
-      status: complaint.status,
+    const enriched = attachVoteMetadata(complaint, undefined, {
+      includeFullVotes: true,
+      sanitizePublic: true,
     });
+    const { userId: _hiddenUserId, ...publicSafe } = enriched;
 
-    // Return safe data without exposing citizen email, phone, or exact user details
     res.json({
       success: true,
-      data: {
-        id: complaint.id,
-        complaintNumber: complaint.complaintNumber,
-        category: complaint.category,
-        title: complaint.title,
-        description: complaint.description,
-        location: complaint.location,
-        imageUrl: complaint.imageUrl,
-        priority: complaint.priority,
-        status: complaint.status,
-        assignedDepartment: complaint.assignedDepartment,
-        submittedAt: complaint.submittedAt,
-        resolvedAt: complaint.resolvedAt,
-        statusHistory: complaint.statusHistory,
-        feedback: complaint.feedback,
-        voteCount,
-        credibility,
-      },
+      data: publicSafe,
     });
   } catch (error) {
     console.error('Public tracking error:', error);
@@ -122,13 +185,14 @@ router.get('/track/:complaintNumber', async (req: Request, res: Response): Promi
   }
 });
 
-// GET /api/public/community - Privacy-safe Village Community Issues Board
+// GET /api/public/community - Privacy-safe GramSure Village Community Board
 router.get('/community', optionalAuthenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const {
       search,
       status,
       category,
+      verificationStatus,
       sortBy = 'votes',
       page = '1',
       limit = '12',
@@ -146,6 +210,7 @@ router.get('/community', optionalAuthenticate, async (req: AuthenticatedRequest,
         search,
         status: status === 'OPEN' ? 'PENDING,ACTIVE' : status,
         category,
+        verificationStatus,
       },
       baseWhere,
       { includeUserSearch: false }
@@ -165,40 +230,15 @@ router.get('/community', optionalAuthenticate, async (req: AuthenticatedRequest,
         orderBy,
         skip,
         take,
-        select: {
-          id: true,
-          complaintNumber: true,
-          userId: true,
-          category: true,
-          title: true,
-          description: true,
-          location: true,
-          latitude: true,
-          longitude: true,
-          imageUrl: true,
-          priority: true,
-          status: true,
-          assignedDepartment: true,
-          submittedAt: true,
-          updatedAt: true,
-          resolvedAt: true,
-          _count: {
-            select: { votes: true },
-          },
-          ...(currentUserId
-            ? {
-                votes: {
-                  where: { userId: currentUserId },
-                  select: { id: true },
-                },
-              }
-            : {}),
-        },
+        select: PUBLIC_GRAMSURE_SELECT,
       }),
     ]);
 
     const complaints = rawComplaints.map((c) => {
-      const enriched = attachVoteMetadata(c, currentUserId);
+      const enriched = attachVoteMetadata(c, currentUserId, {
+        includeFullVotes: true,
+        sanitizePublic: true,
+      });
       const { userId: _hiddenUserId, ...publicSafe } = enriched;
       return publicSafe;
     });
@@ -219,6 +259,62 @@ router.get('/community', optionalAuthenticate, async (req: AuthenticatedRequest,
       success: false,
       message: 'Failed to load community complaints.',
     });
+  }
+});
+
+// GET /api/public/community/:id - Privacy-safe GramSure complaint detail, corroboration & verification history
+router.get('/community/:id', optionalAuthenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const idOrNumber = req.params.id?.trim();
+    if (!idOrNumber) {
+      res.status(400).json({ success: false, message: 'Complaint ID is required.' });
+      return;
+    }
+
+    const complaint = await prisma.complaint.findFirst({
+      where: {
+        OR: [{ id: idOrNumber }, { complaintNumber: idOrNumber.toUpperCase() }],
+      },
+      select: {
+        ...PUBLIC_GRAMSURE_SELECT,
+        statusHistory: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            status: true,
+            remarks: true,
+            changedBy: true,
+            createdAt: true,
+          },
+        },
+        feedback: {
+          select: {
+            rating: true,
+            comment: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!complaint) {
+      res.status(404).json({ success: false, message: 'Complaint not found.' });
+      return;
+    }
+
+    const enriched = attachVoteMetadata(complaint, req.user?.id, {
+      includeFullVotes: true,
+      sanitizePublic: true,
+    });
+    const { userId: _hiddenUserId, ...publicSafe } = enriched;
+
+    res.json({
+      success: true,
+      data: publicSafe,
+    });
+  } catch (error) {
+    console.error('Public community detail error:', error);
+    res.status(500).json({ success: false, message: 'Failed to load complaint verification details.' });
   }
 });
 

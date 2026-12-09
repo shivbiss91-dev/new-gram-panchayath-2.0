@@ -500,6 +500,340 @@ async function runTests() {
       'Citizen receives automated in-app notifications for registered, updated, assigned, and resolved complaint'
     );
 
+    // 23. GramSure Structured Corroboration, Evidence, Staff Inspection & Official Verification
+    // 23a. Closed complaint (RESOLVED) blocks new corroboration & evidence
+    const closedCorrHttp = await fetch(`${baseUrl}/complaints/${targetForVote.id}/corroborate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${citizenToken}`,
+      },
+      body: JSON.stringify({ responseType: 'I_FACE_THIS_TOO' }),
+    });
+    // targetForVote is still open; test closed constraint on our newly RESOLVED createdComplaintId (after logging in as another citizen or testing closed check directly)
+    const staffLoginRes = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'mahesh.staff@grampanchayat.gov.in', password: 'Staff@123' }),
+    }).then(json);
+    assert(
+      staffLoginRes.success === true && staffLoginRes.user?.role === 'STAFF',
+      'Authorised Field Staff (STAFF role) can sign in'
+    );
+    const staffToken: string = staffLoginRes.token;
+
+    // Register a second test citizen so we can test ownership, self-vote, closed-complaint vote & evidence ownership
+    const uniqueSuffix = Date.now();
+    const secondCitReg = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Kiran Bhosale',
+        email: `kiran.${uniqueSuffix}@example.com`,
+        mobile: `99${String(uniqueSuffix).slice(-8)}`,
+        password: 'Password@123',
+        address: 'Ward 5, Main Road',
+      }),
+    }).then(json);
+    const secondCitizenToken: string = secondCitReg.token;
+
+    const closedCorrRes = await fetch(`${baseUrl}/complaints/${createdComplaintId}/corroborate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${secondCitizenToken}`,
+      },
+      body: JSON.stringify({ responseType: 'I_FACE_THIS_TOO' }),
+    });
+    assert(closedCorrRes.status === 400, 'Corroborating a RESOLVED complaint is rejected (HTTP 400)');
+
+    // 23b. Open second complaint (from 2nd citizen or targetForVote) structured corroboration add -> update -> withdraw
+    const structuredAdd = await fetch(`${baseUrl}/complaints/${targetForVote.id}/corroborate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${secondCitizenToken}`,
+      },
+      body: JSON.stringify({ responseType: 'I_LIVE_NEARBY' }),
+    }).then(json);
+    const structuredUpdate = await fetch(`${baseUrl}/complaints/${targetForVote.id}/corroborate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${secondCitizenToken}`,
+      },
+      body: JSON.stringify({ responseType: 'I_HAVE_SEEN_THIS_ISSUE' }),
+    }).then(json);
+    assert(
+      structuredAdd.success === true &&
+        structuredAdd.data.userResponseType === 'I_LIVE_NEARBY' &&
+        structuredUpdate.success === true &&
+        structuredUpdate.data.userResponseType === 'I_HAVE_SEEN_THIS_ISSUE' &&
+        structuredUpdate.data.voteCount === structuredAdd.data.voteCount,
+      'Structured corroboration updates existing user response in-place without duplicate votes'
+    );
+
+    const structuredWithdraw = await fetch(`${baseUrl}/complaints/${targetForVote.id}/corroborate`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${secondCitizenToken}` },
+    }).then(json);
+    assert(
+      structuredWithdraw.success === true &&
+        structuredWithdraw.data.voted === false &&
+        structuredWithdraw.data.userResponseType === null &&
+        structuredWithdraw.data.voteCount === structuredAdd.data.voteCount - 1,
+      'Citizen can withdraw structured corroboration response cleanly'
+    );
+
+    // Non-citizen (STAFF) cannot corroborate citizen complaints
+    const staffCorrHttp = await fetch(`${baseUrl}/complaints/${targetForVote.id}/corroborate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ responseType: 'I_HAVE_SEEN_THIS_ISSUE' }),
+    });
+    assert(staffCorrHttp.status === 403, 'STAFF role cannot cast citizen corroboration votes (HTTP 403)');
+
+    // 23c. Supporting Evidence validation, duplicate prevention, public PII omission, ownership delete
+    const shortEvHttp = await fetch(`${baseUrl}/complaints/${targetForVote.id}/evidence`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secondCitizenToken}` },
+      body: (() => {
+        const fd = new FormData();
+        fd.append('explanation', 'short');
+        fd.append('observedAt', new Date().toISOString());
+        return fd;
+      })(),
+    });
+    assert(shortEvHttp.status === 400, 'Supporting evidence rejects explanation under 10 chars (HTTP 400)');
+
+    const evForm = new FormData();
+    evForm.append(
+      'explanation',
+      `Observed broken road shoulder blocking school auto-rickshaws near gate ${uniqueSuffix}`
+    );
+    evForm.append('observedAt', new Date().toISOString());
+    evForm.append('landmark', 'ZP Primary School East Gate');
+    evForm.append('latitude', '18.5289');
+    evForm.append('longitude', '73.8599');
+    evForm.append('image', new Blob([tinyPng], { type: 'image/png' }), 'gram-evidence.png');
+
+    const evCreateRes = await fetch(`${baseUrl}/complaints/${targetForVote.id}/evidence`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secondCitizenToken}` },
+      body: evForm,
+    }).then(json);
+    assert(
+      evCreateRes.success === true && Boolean(evCreateRes.data?.evidence?.id),
+      'Citizen can upload multipart supporting evidence with photo, timestamp, landmark & GPS'
+    );
+    const createdEvidenceId: string = evCreateRes.data.evidence.id;
+
+    // Duplicate evidence check
+    const dupEvHttp = await fetch(`${baseUrl}/complaints/${targetForVote.id}/evidence`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secondCitizenToken}` },
+      body: evForm,
+    });
+    assert(
+      dupEvHttp.status === 400 || dupEvHttp.status === 409,
+      'Duplicate supporting evidence submission is rejected'
+    );
+
+    // Public detail hides uploader PII (no email/mobile/address)
+    const publicDetailRes = await fetch(`${baseUrl}/public/community/${targetForVote.id}`).then(json);
+    const matchingPublicEv = (publicDetailRes.data?.supportingEvidence || []).find(
+      (ev: any) => ev.id === createdEvidenceId
+    );
+    assert(
+      publicDetailRes.success === true &&
+        matchingPublicEv &&
+        matchingPublicEv.user?.name === 'Kiran (Resident)' &&
+        matchingPublicEv.user?.email === undefined &&
+        matchingPublicEv.user?.mobile === undefined &&
+        matchingPublicEv.user?.address === undefined,
+      'Public community detail exposes supporting evidence with masked resident alias and no email/mobile/address PII'
+    );
+
+    // Other citizen cannot delete someone else's evidence; owner can
+    const otherDeleteHttp = await fetch(
+      `${baseUrl}/complaints/${targetForVote.id}/evidence/${createdEvidenceId}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${citizenToken}` },
+      }
+    );
+    assert(otherDeleteHttp.status === 403, 'Non-owner citizen cannot delete another user evidence (HTTP 403)');
+
+    const ownerDeleteRes = await fetch(
+      `${baseUrl}/complaints/${targetForVote.id}/evidence/${createdEvidenceId}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${secondCitizenToken}` },
+      }
+    ).then(json);
+    assert(ownerDeleteRes.success === true, 'Evidence owner can delete their own supporting evidence');
+
+    // 23d. Staff permission guards + Admin inspection assignment + Staff findings + Official Verification Decision
+    const citizenStaffRouteHttp = await fetch(`${baseUrl}/staff/inspections`, {
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    });
+    assert(citizenStaffRouteHttp.status === 403, 'Citizen is blocked from /api/staff/inspections (HTTP 403)');
+
+    // Create a fresh open complaint so lifecycle status/priority stay verifiable
+    const freshOpenRes = await fetch(`${baseUrl}/complaints`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${citizenToken}`,
+      },
+      body: JSON.stringify({
+        category: 'Street Light Problems',
+        title: `GramSure verify test lamp pole ${uniqueSuffix}`,
+        description: 'LED streetlight near Ward 2 dairy corner stays off after 7 PM.',
+        location: 'Ward 2 Dairy Corner',
+      }),
+    }).then(json);
+    const freshComplaintId = freshOpenRes.data.id;
+
+    // Assign field inspection to Mahesh Jadhav
+    const staffListRes = await fetch(`${baseUrl}/admin/staff`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }).then(json);
+    const mahesh = (staffListRes.data || []).find(
+      (s: any) => s.email === 'mahesh.staff@grampanchayat.gov.in'
+    );
+    assert(Boolean(mahesh), 'Admin /api/admin/staff returns seeded STAFF members');
+
+    const assignInsRes = await fetch(`${baseUrl}/admin/complaints/${freshComplaintId}/inspections`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        staffId: mahesh.id,
+        assignmentNotes: 'Inspect pole #24 fuse box and feeder voltage at dusk.',
+      }),
+    }).then(json);
+    assert(
+      assignInsRes.success === true && assignInsRes.data?.status === 'ASSIGNED',
+      'Admin assigns field inspection to authorized staff member'
+    );
+    const inspectionId = assignInsRes.data.id;
+
+    // Staff cannot call Admin official verify endpoint or priority endpoint
+    const staffVerifyHttp = await fetch(`${baseUrl}/admin/complaints/${freshComplaintId}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        decision: 'OFFICIALLY_VERIFIED',
+        remarks: 'Staff attempt to self-verify should be forbidden',
+      }),
+    });
+    assert(
+      staffVerifyHttp.status === 403,
+      'STAFF cannot independently mark complaints OFFICIALLY_VERIFIED (HTTP 403)'
+    );
+
+    const staffPriorityHttp = await fetch(`${baseUrl}/admin/complaints/${freshComplaintId}/priority`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ priority: 'HIGH' }),
+    });
+    assert(staffPriorityHttp.status === 403, 'STAFF cannot alter complaint priority (HTTP 403)');
+
+    // Staff submits findings with photo
+    const findingForm = new FormData();
+    findingForm.append('finding', 'CONFIRMED');
+    findingForm.append('inspectionNotes', 'Pole #24 timer relay burnt out; voltage absent at luminaire.');
+    findingForm.append('inspectedAt', new Date().toISOString());
+    findingForm.append('latitude', '18.5233');
+    findingForm.append('longitude', '73.8541');
+    findingForm.append('image', new Blob([tinyPng], { type: 'image/png' }), 'pole-inspection.png');
+
+    const findingSubmitRes = await fetch(`${baseUrl}/staff/inspections/${inspectionId}/findings`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${staffToken}` },
+      body: findingForm,
+    }).then(json);
+    assert(
+      findingSubmitRes.success === true &&
+        findingSubmitRes.data?.inspection?.status === 'SUBMITTED' &&
+        findingSubmitRes.data?.inspection?.finding === 'CONFIRMED',
+      'Assigned STAFF submits inspection finding, notes, coordinates, and site photo'
+    );
+
+    // Admin records official verification without remarks fails (400), then succeeds and preserves complaint status & priority
+    const missingRemarksVerify = await fetch(`${baseUrl}/admin/complaints/${freshComplaintId}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        decision: 'OFFICIALLY_VERIFIED',
+        remarks: 'ok',
+        inspectionId,
+      }),
+    });
+    assert(missingRemarksVerify.status === 400, 'Official verification rejects missing/short remarks (HTTP 400)');
+
+    const officialVerifyRes = await fetch(`${baseUrl}/admin/complaints/${freshComplaintId}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        decision: 'OFFICIALLY_VERIFIED',
+        remarks: 'Reviewed field engineer inspection photo and timer relay report; certified genuine fault.',
+        inspectionId,
+      }),
+    }).then(json);
+    assert(
+      officialVerifyRes.success === true &&
+        officialVerifyRes.data?.complaint?.verificationStatus === 'OFFICIALLY_VERIFIED' &&
+        officialVerifyRes.data?.complaint?.status === 'SUBMITTED' &&
+        officialVerifyRes.data?.complaint?.priority === 'MEDIUM',
+      'Admin marks complaint OFFICIALLY_VERIFIED without auto-resolving status or altering priority'
+    );
+
+    // Check staff received inspection notification & citizen received verification notifications
+    const staffNotifs = await fetch(`${baseUrl}/notifications`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    }).then(json);
+    const citizenNotifsAfter = await fetch(`${baseUrl}/notifications`, {
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    }).then(json);
+    assert(
+      staffNotifs.success === true &&
+        (staffNotifs.data || []).some((n: any) => n.complaintId === freshComplaintId) &&
+        citizenNotifsAfter.success === true &&
+        (citizenNotifsAfter.data || []).some(
+          (n: any) =>
+            n.complaintId === freshComplaintId &&
+            typeof n.title === 'string' &&
+            n.title.includes('Official Verification Update')
+        ),
+      'Staff and complaint owner receive workflow notifications for inspection assignment & official decision'
+    );
+
+    // Cleanup temporary test uploaded file if created
+    if (uploadedFilename) {
+      const cleanupPath = path.join(process.cwd(), 'uploads', uploadedFilename);
+      if (fs.existsSync(cleanupPath)) fs.unlinkSync(cleanupPath);
+    }
+    void closedCorrHttp;
+
     console.log(`\n=======================================================`);
     console.log(`📊 Test Summary: ${passed} Passed, ${failed} Failed`);
     console.log(`=======================================================\n`);

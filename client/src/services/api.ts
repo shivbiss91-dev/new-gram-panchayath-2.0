@@ -2,14 +2,31 @@ import {
   ApiResponse,
   Complaint,
   ComplaintPriority,
+  CorroborationResponseType,
+  FieldInspectionItem,
+  GramSureSummary,
+  GramSureVerificationStatus,
   NotificationItem,
+  OfficialVerificationDecisionType,
   PortalStats,
   AdminDashboardData,
+  StaffMemberSummary,
+  SupportingEvidenceItem,
   User,
+  VerificationDecisionItem,
 } from '../types';
 import { mockService } from './mockService';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') + '/api';
+
+let demoFallbackDetected = false;
+
+export function isDemoModeActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isGitHubPages =
+    window.location.hostname.endsWith('github.io') && !import.meta.env.VITE_API_URL;
+  return isGitHubPages || demoFallbackDetected;
+}
 
 /**
  * Smart fetch wrapper that:
@@ -31,6 +48,7 @@ async function request<T>(
 
   if (isGitHubPages && mockFallback) {
     try {
+      demoFallbackDetected = true;
       return await mockFallback();
     } catch (err: any) {
       throw new Error(err.message || 'Operation failed');
@@ -58,6 +76,7 @@ async function request<T>(
   } catch (networkError: any) {
     // Backend is offline or unreachable -> smoothly fallback to mock store if provided
     if (mockFallback) {
+      demoFallbackDetected = true;
       console.warn(`[Gram Panchayat Demo] API unreachable for ${endpoint} (${networkError.message}). Using demo store.`);
       return await mockFallback();
     }
@@ -69,6 +88,7 @@ async function request<T>(
   // If server returned non-JSON (e.g. static host HTML 404 or proxy ECONNREFUSED 500), fall back to mock store
   if (!contentType.includes('application/json')) {
     if (mockFallback) {
+      demoFallbackDetected = true;
       console.warn(`[Gram Panchayat Demo] Server returned non-JSON for ${endpoint}. Using interactive demo store.`);
       return await mockFallback();
     }
@@ -159,6 +179,7 @@ export const publicApi = {
       search?: string;
       status?: string;
       category?: string;
+      verificationStatus?: string;
       sortBy?: 'votes' | 'newest';
       page?: number;
       limit?: number;
@@ -174,6 +195,13 @@ export const publicApi = {
       () => mockService.getCommunityComplaints(params)
     );
   },
+
+  getCommunityComplaintById: (id: string) =>
+    request<Complaint>(
+      `/public/community/${encodeURIComponent(id)}`,
+      {},
+      () => mockService.getCommunityComplaintById(id)
+    ),
 };
 
 // 3. Citizen Complaints API
@@ -246,6 +274,9 @@ export const complaintApi = {
       complaintId: string;
       voted: boolean;
       voteCount: number;
+      userResponseType?: CorroborationResponseType | null;
+      verificationStatus?: GramSureVerificationStatus;
+      gramSureSummary?: GramSureSummary;
       credibility: any;
     }>(
       `/complaints/${id}/vote`,
@@ -253,6 +284,97 @@ export const complaintApi = {
         method: 'POST',
       },
       () => mockService.toggleVote(id)
+    ),
+
+  corroborate: (id: string, responseType: CorroborationResponseType) =>
+    request<{
+      complaintId: string;
+      voted: boolean;
+      voteCount: number;
+      userResponseType: CorroborationResponseType | null;
+      verificationStatus: GramSureVerificationStatus;
+      gramSureSummary: GramSureSummary;
+      credibility: any;
+    }>(
+      `/complaints/${id}/corroborate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ responseType }),
+      },
+      () => mockService.corroborateComplaint(id, responseType)
+    ),
+
+  withdrawCorroboration: (id: string) =>
+    request<{
+      complaintId: string;
+      voted: boolean;
+      voteCount: number;
+      userResponseType: null;
+      verificationStatus: GramSureVerificationStatus;
+      gramSureSummary: GramSureSummary;
+      credibility: any;
+    }>(
+      `/complaints/${id}/corroborate`,
+      {
+        method: 'DELETE',
+      },
+      () => mockService.withdrawCorroboration(id)
+    ),
+
+  getEvidence: (id: string) =>
+    request<SupportingEvidenceItem[]>(
+      `/complaints/${id}/evidence`,
+      {},
+      () => mockService.getSupportingEvidence(id)
+    ),
+
+  submitEvidence: (id: string, formData: FormData) =>
+    request<{
+      evidence: SupportingEvidenceItem;
+      verificationStatus: GramSureVerificationStatus;
+      gramSureSummary: GramSureSummary;
+    }>(
+      `/complaints/${id}/evidence`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      () => mockService.submitSupportingEvidence(id, formData)
+    ),
+
+  deleteEvidence: (id: string, evidenceId: string) =>
+    request<{ verificationStatus: GramSureVerificationStatus }>(
+      `/complaints/${id}/evidence/${evidenceId}`,
+      {
+        method: 'DELETE',
+      },
+      () => mockService.deleteSupportingEvidence(id, evidenceId)
+    ),
+};
+
+// 3b. Staff Field Inspection API
+export const staffApi = {
+  getInspections: (params: { status?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    return request<FieldInspectionItem[]>(
+      `/staff/inspections?${query.toString()}`,
+      {},
+      () => mockService.getStaffInspections(params)
+    );
+  },
+
+  submitFinding: (inspectionId: string, formData: FormData) =>
+    request<{
+      inspection: FieldInspectionItem;
+      verificationStatus: GramSureVerificationStatus;
+    }>(
+      `/staff/inspections/${inspectionId}/findings`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      () => mockService.submitInspectionFinding(inspectionId, formData)
     ),
 };
 
@@ -270,6 +392,7 @@ export const adminApi = {
       search?: string;
       status?: string;
       priority?: string;
+      verificationStatus?: string;
       category?: string;
       department?: string;
       dateRange?: string;
@@ -289,6 +412,46 @@ export const adminApi = {
       () => mockService.getAdminComplaints(params)
     );
   },
+
+  getStaff: () =>
+    request<StaffMemberSummary[]>(
+      '/admin/staff',
+      {},
+      () => mockService.getStaffList()
+    ),
+
+  assignInspection: (
+    id: string,
+    payload: { staffId: string; assignmentNotes?: string }
+  ) =>
+    request<FieldInspectionItem>(
+      `/admin/complaints/${id}/inspections`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      () => mockService.assignFieldInspection(id, payload)
+    ),
+
+  submitOfficialVerification: (
+    id: string,
+    payload: {
+      decision: OfficialVerificationDecisionType;
+      remarks: string;
+      inspectionId?: string;
+    }
+  ) =>
+    request<{
+      decision: VerificationDecisionItem;
+      complaint: Complaint;
+    }>(
+      `/admin/complaints/${id}/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      () => mockService.submitOfficialVerification(id, payload)
+    ),
 
   getComplaintById: (id: string) =>
     request<Complaint>(
@@ -391,6 +554,7 @@ export const adminApi = {
       category?: string;
       status?: string;
       priority?: string;
+      verificationStatus?: string;
       department?: string;
       search?: string;
       dateRange?: string;
@@ -409,6 +573,7 @@ export const adminApi = {
       category?: string;
       status?: string;
       priority?: string;
+      verificationStatus?: string;
       department?: string;
       search?: string;
       dateRange?: string;

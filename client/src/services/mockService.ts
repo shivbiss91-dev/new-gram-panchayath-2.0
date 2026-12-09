@@ -6,17 +6,75 @@ import {
   PortalStats,
   AdminDashboardData,
   ComplaintStatus,
+  CorroborationResponseType,
+  SupportingEvidenceItem,
+  FieldInspectionItem,
+  VerificationDecisionItem,
+  GramSureVerificationStatus,
+  InspectionFinding,
+  OfficialVerificationDecisionType,
 } from '../types';
-import { INITIAL_USERS, INITIAL_COMPLAINTS, INITIAL_NOTIFICATIONS, INITIAL_VOTES } from './mockData';
+import {
+  INITIAL_USERS,
+  INITIAL_COMPLAINTS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_VOTES,
+  INITIAL_CORROBORATIONS,
+  INITIAL_SUPPORTING_EVIDENCE,
+  INITIAL_INSPECTIONS,
+  INITIAL_VERIFICATION_DECISIONS,
+} from './mockData';
 import { normalizePriority } from '../components/common/PriorityBadge';
-import { computeComplaintCredibility } from '../utils/credibility';
+import {
+  buildGramSureSummary,
+  computeComplaintCredibility,
+  deriveVerificationStatus,
+} from '../utils/credibility';
 
 const STORAGE_USERS = 'gp_mock_users';
 const STORAGE_COMPLAINTS = 'gp_mock_complaints_v2';
 const LEGACY_STORAGE_COMPLAINTS = 'gp_mock_complaints';
 const STORAGE_NOTIFICATIONS = 'gp_mock_notifications';
 const STORAGE_VOTES = 'gp_mock_votes_v1';
+const STORAGE_CORROBORATIONS = 'gp_mock_corroborations_v2';
+const STORAGE_EVIDENCE = 'gp_mock_evidence_v1';
+const STORAGE_INSPECTIONS = 'gp_mock_inspections_v1';
+const STORAGE_DECISIONS = 'gp_mock_decisions_v1';
 const STORAGE_CURRENT_USER = 'gp_mock_current_user';
+
+interface StoredCorroboration {
+  userId: string;
+  responseType: CorroborationResponseType;
+  isLegacy?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const CORROBORATION_MILESTONES = [3, 5, 10, 25];
+
+function validateImageFile(file: File) {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new Error('Only JPG, JPEG, PNG, and WEBP image files are allowed.');
+  }
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    throw new Error('Image size must be 5 MB or less.');
+  }
+}
+
+async function fileToPreviewUrl(file: File): Promise<string> {
+  validateImageFile(file);
+  if (typeof FileReader !== 'undefined') {
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => resolve(typeof URL !== 'undefined' ? URL.createObjectURL(file) : '');
+      reader.readAsDataURL(file);
+    });
+  }
+  return typeof URL !== 'undefined' ? URL.createObjectURL(file) : '';
+}
 
 function getStored<T>(key: string, fallback: T): T {
   try {
@@ -42,13 +100,83 @@ function normalizeComplaintRecord(c: any): Complaint {
   };
 }
 
+function migrateLegacyVotesToCorroborations(): Record<string, StoredCorroboration[]> {
+  const base: Record<string, StoredCorroboration[]> = {};
+  Object.entries(INITIAL_CORROBORATIONS).forEach(([cid, items]) => {
+    base[cid] = items.map((item) => ({
+      userId: item.userId,
+      responseType: item.responseType,
+      isLegacy: Boolean(item.isLegacy),
+      createdAt: item.createdAt || new Date().toISOString(),
+      updatedAt: item.createdAt || new Date().toISOString(),
+    }));
+  });
+
+  const legacyRaw = localStorage.getItem(STORAGE_VOTES);
+  if (legacyRaw) {
+    try {
+      const legacyMap = JSON.parse(legacyRaw) as Record<string, string[]>;
+      const now = new Date().toISOString();
+      Object.entries(legacyMap).forEach(([complaintId, voterIds]) => {
+        if (!Array.isArray(voterIds)) return;
+        const existing = base[complaintId] || [];
+        const byUser = new Map(existing.map((e) => [e.userId, e]));
+        voterIds.forEach((uid) => {
+          if (byUser.has(uid)) {
+            const cur = byUser.get(uid)!;
+            cur.isLegacy = true;
+          } else {
+            byUser.set(uid, {
+              userId: uid,
+              responseType: 'I_FACE_THIS_TOO',
+              isLegacy: true,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+        });
+        base[complaintId] = Array.from(byUser.values());
+      });
+    } catch {
+      // Ignore malformed legacy votes
+    }
+  } else {
+    Object.entries(INITIAL_VOTES).forEach(([complaintId, voterIds]) => {
+      const existing = base[complaintId] || [];
+      const existingUserIds = new Set(existing.map((e) => e.userId));
+      const now = new Date().toISOString();
+      voterIds.forEach((uid) => {
+        if (!existingUserIds.has(uid)) {
+          existing.push({
+            userId: uid,
+            responseType: 'I_FACE_THIS_TOO',
+            isLegacy: true,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      });
+      base[complaintId] = existing;
+    });
+  }
+  return base;
+}
+
 // Initialize storage with seeds if first run
 export function initMockStorage() {
   if (!localStorage.getItem(STORAGE_USERS)) {
     setStored(STORAGE_USERS, INITIAL_USERS);
+  } else {
+    // Ensure newly introduced demo STAFF accounts are present in existing localStorage
+    const storedUsers = getStored<(User & { password?: string })[]>(STORAGE_USERS, INITIAL_USERS);
+    const existingIds = new Set(storedUsers.map((u) => u.id));
+    const missingSeedUsers = INITIAL_USERS.filter((u) => !existingIds.has(u.id));
+    if (missingSeedUsers.length > 0) {
+      setStored(STORAGE_USERS, [...storedUsers, ...missingSeedUsers]);
+    }
   }
+
   if (!localStorage.getItem(STORAGE_COMPLAINTS)) {
-    // Safely migrate legacy stored complaints if any, assigning MEDIUM default priority
     const legacy = localStorage.getItem(LEGACY_STORAGE_COMPLAINTS);
     if (legacy) {
       try {
@@ -68,26 +196,117 @@ export function initMockStorage() {
   if (!localStorage.getItem(STORAGE_NOTIFICATIONS)) {
     setStored(STORAGE_NOTIFICATIONS, INITIAL_NOTIFICATIONS);
   }
-  if (!localStorage.getItem(STORAGE_VOTES)) {
-    setStored(STORAGE_VOTES, INITIAL_VOTES);
+  if (!localStorage.getItem(STORAGE_CORROBORATIONS)) {
+    setStored(STORAGE_CORROBORATIONS, migrateLegacyVotesToCorroborations());
+  }
+  if (!localStorage.getItem(STORAGE_EVIDENCE)) {
+    setStored(STORAGE_EVIDENCE, INITIAL_SUPPORTING_EVIDENCE);
+  }
+  if (!localStorage.getItem(STORAGE_INSPECTIONS)) {
+    setStored(STORAGE_INSPECTIONS, INITIAL_INSPECTIONS);
+  }
+  if (!localStorage.getItem(STORAGE_DECISIONS)) {
+    setStored(STORAGE_DECISIONS, INITIAL_VERIFICATION_DECISIONS);
   }
 }
 
 initMockStorage();
 
-function getVotesMap(): Record<string, string[]> {
-  return getStored<Record<string, string[]>>(STORAGE_VOTES, INITIAL_VOTES);
+function getCorroborationsMap(): Record<string, StoredCorroboration[]> {
+  return getStored<Record<string, StoredCorroboration[]>>(STORAGE_CORROBORATIONS, {});
 }
 
-function enrichComplaint(c: Complaint, currentUserId?: string): Complaint {
-  const votesMap = getVotesMap();
-  const voters = votesMap[c.id] || [];
-  const voteCount = voters.length;
+function getAllEvidence(): SupportingEvidenceItem[] {
+  return getStored<SupportingEvidenceItem[]>(STORAGE_EVIDENCE, INITIAL_SUPPORTING_EVIDENCE);
+}
+
+function getAllInspections(): FieldInspectionItem[] {
+  return getStored<FieldInspectionItem[]>(STORAGE_INSPECTIONS, INITIAL_INSPECTIONS);
+}
+
+function getAllDecisions(): VerificationDecisionItem[] {
+  return getStored<VerificationDecisionItem[]>(STORAGE_DECISIONS, INITIAL_VERIFICATION_DECISIONS);
+}
+
+function sanitizeEvidenceItem(
+  item: SupportingEvidenceItem,
+  currentUserId?: string,
+  includePrivate = true
+): SupportingEvidenceItem {
+  const safeName = item.user
+    ? includePrivate
+      ? item.user.name
+      : `${item.user.name.split(' ')[0]} (Resident)`
+    : undefined;
+  return {
+    ...item,
+    isOwnEvidence: currentUserId ? item.user?.id === currentUserId : false,
+    user: item.user
+      ? {
+          id: includePrivate ? item.user.id : undefined,
+          name: safeName || 'Verified Resident',
+          role: item.user.role,
+        }
+      : undefined,
+  };
+}
+
+function enrichComplaint(c: Complaint, currentUserId?: string, includePrivate = true): Complaint {
+  const corrMap = getCorroborationsMap();
+  const corrs = corrMap[c.id] || [];
+  const evidence = getAllEvidence()
+    .filter((ev) => ev.complaintId === c.id)
+    .map((ev) => sanitizeEvidenceItem(ev, currentUserId, includePrivate))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const inspections = getAllInspections()
+    .filter((ins) => ins.complaintId === c.id)
+    .sort((a, b) => new Date(b.assignedAt).getTime() - new Date(a.assignedAt).getTime());
+  const decisions = getAllDecisions()
+    .filter((vd) => vd.complaintId === c.id)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const userVote = currentUserId ? corrs.find((v) => v.userId === currentUserId) : undefined;
+  const latestDecision = decisions[0];
+  const currentVerificationStatus = deriveVerificationStatus({
+    officialVerificationOutcome: c.officialVerificationOutcome || latestDecision?.decision || null,
+    latestInspectionStatus: inspections[0]?.status || null,
+    totalResponses: corrs.length,
+    supportingEvidenceCount: evidence.length,
+    complaintStatus: c.status,
+  });
+
+  const gramSureSummary = buildGramSureSummary({
+    votes: corrs,
+    supportingEvidence: evidence,
+    inspections,
+    imageUrl: c.imageUrl,
+    latitude: c.latitude,
+    longitude: c.longitude,
+    status: c.status,
+    verificationStatus: c.verificationStatus || currentVerificationStatus,
+    officialVerificationOutcome: c.officialVerificationOutcome || latestDecision?.decision || null,
+  });
+
+  const voteCount = gramSureSummary.totalResponses;
+  const baseUser = c.user
+    ? includePrivate
+      ? c.user
+      : { id: c.user.id, name: `${c.user.name.split(' ')[0]} (Resident)` }
+    : undefined;
+
   return {
     ...c,
+    user: baseUser,
     voteCount,
-    userHasVoted: currentUserId ? voters.includes(currentUserId) : false,
+    userHasVoted: Boolean(userVote),
+    userResponseType: userVote ? userVote.responseType : null,
     isOwnComplaint: currentUserId ? c.userId === currentUserId : false,
+    verificationStatus: gramSureSummary.verificationStatus,
+    officialVerificationOutcome: c.officialVerificationOutcome || latestDecision?.decision || null,
+    gramSureSummary,
+    supportingEvidence: evidence,
+    inspections,
+    verificationDecisions: decisions,
     credibility: computeComplaintCredibility({
       voteCount,
       imageUrl: c.imageUrl,
@@ -96,6 +315,35 @@ function enrichComplaint(c: Complaint, currentUserId?: string): Complaint {
       status: c.status,
     }),
   };
+}
+
+function addMockNotification(
+  userId: string,
+  complaintId: string,
+  _type: string,
+  title: string,
+  message: string,
+  dedupTitle?: string
+) {
+  const notifications = getNotifications();
+  if (
+    dedupTitle &&
+    notifications.some(
+      (n) => n.userId === userId && n.complaintId === complaintId && n.message === message
+    )
+  ) {
+    return;
+  }
+  notifications.unshift({
+    id: `not-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    complaintId,
+    title,
+    message,
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
+  setStored(STORAGE_NOTIFICATIONS, notifications);
 }
 
 function getActiveUserFromStorage(): User | null {
@@ -163,6 +411,13 @@ function applyComplaintFilters(list: Complaint[], params: any = {}): Complaint[]
   if (params.priority && params.priority !== 'ALL') {
     filtered = filtered.filter((c) => matchesPriorityFilter(c.priority, params.priority));
   }
+  if (params.verificationStatus && params.verificationStatus !== 'ALL') {
+    const targetVs = String(params.verificationStatus).trim().toUpperCase();
+    filtered = filtered.filter((c) => {
+      const enriched = enrichComplaint(c);
+      return (enriched.verificationStatus || 'AWAITING_COMMUNITY_INPUT') === targetVs;
+    });
+  }
   if (params.category && params.category !== 'ALL') {
     filtered = filtered.filter((c) => c.category === params.category);
   }
@@ -214,6 +469,8 @@ export const mockService = {
 
     if (!user && (cleanId.includes('admin') || cleanId.includes('officer'))) {
       user = users.find((u) => u.role === 'ADMIN');
+    } else if (!user && (cleanId.includes('staff') || cleanId.includes('engineer') || cleanId.includes('inspector'))) {
+      user = users.find((u) => u.role === 'STAFF');
     }
 
     if (!user) {
@@ -292,12 +549,15 @@ export const mockService = {
 
   getStats: async (): Promise<{ success: boolean; data: PortalStats }> => {
     initMockStorage();
-    const list = getComplaints();
+    const list = getComplaints().map((c) => enrichComplaint(c, undefined, false));
     const total = list.length;
     const resolved = list.filter((c) => c.status === 'RESOLVED').length;
     const inProgress = list.filter((c) => c.status === 'IN_PROGRESS').length;
     const assigned = list.filter((c) => c.status === 'ASSIGNED').length;
     const pending = list.filter((c) => ['SUBMITTED', 'UNDER_REVIEW'].includes(c.status)).length;
+    const officiallyVerifiedComplaints = list.filter(
+      (c) => c.verificationStatus === 'OFFICIALLY_VERIFIED'
+    ).length;
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
 
     return {
@@ -308,6 +568,7 @@ export const mockService = {
         inProgressComplaints: inProgress,
         pendingComplaints: pending,
         assignedComplaints: assigned,
+        officiallyVerifiedComplaints,
         resolutionRate,
       },
     };
@@ -326,14 +587,14 @@ export const mockService = {
 
     return {
       success: true,
-      data: enrichComplaint(c),
+      data: enrichComplaint(c, undefined, false),
     };
   },
 
   getCommunityComplaints: async (params: any = {}) => {
     initMockStorage();
     const activeUser = getActiveUserFromStorage();
-    let list = getComplaints().map((c) => enrichComplaint(c, activeUser?.id));
+    let list = getComplaints().map((c) => enrichComplaint(c, activeUser?.id, false));
 
     if (!params.status || params.status === 'ALL') {
       list = list.filter((c) => c.status !== 'REJECTED');
@@ -372,12 +633,24 @@ export const mockService = {
     };
   },
 
+  getCommunityComplaintById: async (id: string) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    const list = getComplaints();
+    const c = list.find((item) => item.id === id || item.complaintNumber === id);
+    if (!c) throw new Error('Complaint not found');
+    return {
+      success: true,
+      data: enrichComplaint(c, activeUser?.id, false),
+    };
+  },
+
   getSimilarComplaints: async (params: { category?: string; search?: string } = {}) => {
     initMockStorage();
     const activeUser = getActiveUserFromStorage();
     let list = getComplaints()
       .filter((c) => !['RESOLVED', 'REJECTED'].includes(c.status))
-      .map((c) => enrichComplaint(c, activeUser?.id));
+      .map((c) => enrichComplaint(c, activeUser?.id, false));
 
     if (params.category && params.category !== 'ALL') {
       list = list.filter((c) => c.category === params.category);
@@ -410,52 +683,274 @@ export const mockService = {
     };
   },
 
+  corroborateComplaint: async (id: string, responseType: CorroborationResponseType = 'I_FACE_THIS_TOO') => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser) throw new Error('Please log in as a citizen to corroborate issues.');
+    if (activeUser.role !== 'CITIZEN') {
+      throw new Error('Only registered citizens can submit community corroboration responses.');
+    }
+
+    const list = getComplaints();
+    const idx = list.findIndex((item) => item.id === id || item.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const c = list[idx];
+    if (c.userId === activeUser.id) {
+      throw new Error('You cannot corroborate your own complaint; fellow citizens verify it.');
+    }
+    if (c.status === 'RESOLVED' || c.status === 'REJECTED') {
+      throw new Error('Community corroboration is closed for resolved or rejected complaints.');
+    }
+
+    const corrMap = getCorroborationsMap();
+    const existingList = corrMap[c.id] || [];
+    const now = new Date().toISOString();
+    const userIdx = existingList.findIndex((item) => item.userId === activeUser.id);
+
+    if (userIdx !== -1) {
+      existingList[userIdx] = {
+        ...existingList[userIdx],
+        responseType,
+        isLegacy: false,
+        updatedAt: now,
+      };
+    } else {
+      existingList.push({
+        userId: activeUser.id,
+        responseType,
+        isLegacy: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    corrMap[c.id] = existingList;
+    setStored(STORAGE_CORROBORATIONS, corrMap);
+
+    const enriched = enrichComplaint(c, activeUser.id, false);
+    const syncedStatus = enriched.verificationStatus || 'AWAITING_COMMUNITY_INPUT';
+    if (c.verificationStatus !== syncedStatus) {
+      list[idx].verificationStatus = syncedStatus;
+      setStored(STORAGE_COMPLAINTS, list);
+    }
+
+    const milestoneCount = enriched.gramSureSummary?.totalResponses || 0;
+    if (CORROBORATION_MILESTONES.includes(milestoneCount as any)) {
+      const milestone = milestoneCount;
+      addMockNotification(
+        c.userId,
+        c.id,
+        `CORROBORATION_MILESTONE_${milestone}`,
+        'Community Corroboration Milestone',
+        `Your complaint ${c.complaintNumber} has been corroborated by ${milestone} citizens.`,
+        `CORROBORATION_MILESTONE_${milestone}`
+      );
+    }
+
+    return {
+      success: true,
+      message: userIdx !== -1 ? 'Your corroboration response was updated.' : 'Thank you! Your corroboration has been recorded.',
+      data: {
+        complaintId: c.id,
+        voted: true,
+        voteCount: enriched.voteCount ?? 0,
+        userResponseType: responseType,
+        verificationStatus: syncedStatus,
+        gramSureSummary: enriched.gramSureSummary!,
+        credibility: enriched.credibility,
+      },
+    };
+  },
+
+  withdrawCorroboration: async (id: string) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser) throw new Error('Please log in as a citizen to manage your corroboration.');
+    if (activeUser.role !== 'CITIZEN') {
+      throw new Error('Only registered citizens can manage community corroboration responses.');
+    }
+
+    const list = getComplaints();
+    const idx = list.findIndex((item) => item.id === id || item.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const c = list[idx];
+    if (c.status === 'RESOLVED' || c.status === 'REJECTED') {
+      throw new Error('Cannot modify corroboration on resolved or rejected complaints.');
+    }
+
+    const corrMap = getCorroborationsMap();
+    const currentList = corrMap[c.id] || [];
+    corrMap[c.id] = currentList.filter((item) => item.userId !== activeUser.id);
+    setStored(STORAGE_CORROBORATIONS, corrMap);
+
+    const enriched = enrichComplaint(c, activeUser.id, false);
+    const syncedStatus = enriched.verificationStatus || 'AWAITING_COMMUNITY_INPUT';
+    if (c.verificationStatus !== syncedStatus) {
+      list[idx].verificationStatus = syncedStatus;
+      setStored(STORAGE_COMPLAINTS, list);
+    }
+
+    return {
+      success: true,
+      message: 'Your corroboration response has been withdrawn.',
+      data: {
+        complaintId: c.id,
+        voted: false,
+        voteCount: enriched.voteCount ?? 0,
+        userResponseType: null,
+        verificationStatus: syncedStatus,
+        gramSureSummary: enriched.gramSureSummary!,
+        credibility: enriched.credibility,
+      },
+    };
+  },
+
   toggleVote: async (id: string) => {
     initMockStorage();
     const activeUser = getActiveUserFromStorage();
     if (!activeUser) throw new Error('Please log in as a citizen to confirm issues.');
-    if (activeUser.role !== 'CITIZEN') {
-      throw new Error('Only registered citizens can submit community confirmation votes.');
-    }
-
+    const corrMap = getCorroborationsMap();
     const list = getComplaints();
     const c = list.find((item) => item.id === id || item.complaintNumber === id);
     if (!c) throw new Error('Complaint not found');
-    if (c.userId === activeUser.id) {
-      throw new Error('You cannot vote on your own complaint; fellow citizens confirm it.');
+
+    const already = (corrMap[c.id] || []).some((v) => v.userId === activeUser.id);
+    return already
+      ? mockService.withdrawCorroboration(c.id)
+      : mockService.corroborateComplaint(c.id, 'I_FACE_THIS_TOO');
+  },
+
+  getSupportingEvidence: async (id: string) => {
+    initMockStorage();
+    const list = getComplaints();
+    const c = list.find((item) => item.id === id || item.complaintNumber === id);
+    if (!c) throw new Error('Complaint not found');
+    const evidence = getAllEvidence()
+      .filter((ev) => ev.complaintId === c.id)
+      .map((ev) => sanitizeEvidenceItem(ev, getActiveUserFromStorage()?.id, true))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return { success: true, data: evidence };
+  },
+
+  submitSupportingEvidence: async (id: string, formData: FormData) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser) throw new Error('Please log in to submit supporting evidence.');
+    if (!['CITIZEN', 'ADMIN', 'STAFF'].includes(activeUser.role)) {
+      throw new Error('Unauthorized role.');
     }
+
+    const list = getComplaints();
+    const idx = list.findIndex((item) => item.id === id || item.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const c = list[idx];
     if (c.status === 'RESOLVED' || c.status === 'REJECTED') {
-      throw new Error('Community voting is closed for resolved or rejected complaints.');
+      throw new Error('Cannot add evidence to closed complaints.');
     }
 
-    const votesMap = getVotesMap();
-    const currentVoters = votesMap[c.id] || [];
-    const alreadyVoted = currentVoters.includes(activeUser.id);
-    const updatedVoters = alreadyVoted
-      ? currentVoters.filter((uid) => uid !== activeUser.id)
-      : [...currentVoters, activeUser.id];
-    votesMap[c.id] = updatedVoters;
-    setStored(STORAGE_VOTES, votesMap);
+    const explanation = String(formData.get('explanation') || '').trim();
+    if (explanation.length < 10 || explanation.length > 600) {
+      throw new Error('Please provide a clear observation explanation (10 to 600 characters).');
+    }
 
-    const voteCount = updatedVoters.length;
-    const credibility = computeComplaintCredibility({
-      voteCount,
-      imageUrl: c.imageUrl,
-      latitude: c.latitude,
-      longitude: c.longitude,
-      status: c.status,
-    });
+    const observedAt = String(formData.get('observedAt') || '').trim();
+    if (!observedAt || Number.isNaN(new Date(observedAt).getTime())) {
+      throw new Error('Please record when you observed this problem.');
+    }
+
+    const landmarkRaw = String(formData.get('landmark') || '').trim();
+    const latRaw = formData.get('latitude');
+    const lngRaw = formData.get('longitude');
+    const latitude = latRaw !== null && latRaw !== '' ? Number(latRaw) : null;
+    const longitude = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : null;
+
+    const allEvidence = getAllEvidence();
+    const duplicate = allEvidence.some(
+      (ev) =>
+        ev.complaintId === c.id &&
+        ev.user?.id === activeUser.id &&
+        ev.explanation.trim().toLowerCase() === explanation.toLowerCase()
+    );
+    if (duplicate) {
+      throw new Error('Duplicate supporting evidence submission detected.');
+    }
+
+    const rawFile = formData.get('image');
+    let imageUrl: string | null = null;
+    if (rawFile instanceof File && rawFile.size > 0) {
+      imageUrl = await fileToPreviewUrl(rawFile);
+    }
+
+    const newEvidence: SupportingEvidenceItem = {
+      id: `ev-${Date.now()}`,
+      complaintId: c.id,
+      imageUrl,
+      explanation,
+      observedAt: new Date(observedAt).toISOString(),
+      landmark: landmarkRaw || null,
+      latitude: latitude !== null && !Number.isNaN(latitude) ? latitude : null,
+      longitude: longitude !== null && !Number.isNaN(longitude) ? longitude : null,
+      createdAt: new Date().toISOString(),
+      isOwnEvidence: true,
+      user: {
+        id: activeUser.id,
+        name: activeUser.name,
+        role: activeUser.role,
+      },
+    };
+
+    allEvidence.unshift(newEvidence);
+    setStored(STORAGE_EVIDENCE, allEvidence);
+
+    const enriched = enrichComplaint(c, activeUser.id, false);
+    const syncedStatus = enriched.verificationStatus || 'AWAITING_COMMUNITY_INPUT';
+    if (c.verificationStatus !== syncedStatus) {
+      list[idx].verificationStatus = syncedStatus;
+      setStored(STORAGE_COMPLAINTS, list);
+    }
 
     return {
       success: true,
-      message: alreadyVoted
-        ? 'Your confirmation vote has been removed.'
-        : 'Thank you! Your confirmation vote has been recorded.',
+      message: 'Supporting evidence added successfully.',
       data: {
-        complaintId: c.id,
-        voted: !alreadyVoted,
-        voteCount,
-        credibility,
+        evidence: sanitizeEvidenceItem(newEvidence),
+        verificationStatus: syncedStatus,
+        gramSureSummary: enriched.gramSureSummary!,
+      },
+    };
+  },
+
+  deleteSupportingEvidence: async (id: string, evidenceId: string) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser) throw new Error('Authentication required.');
+    const list = getComplaints();
+    const idx = list.findIndex((item) => item.id === id || item.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const c = list[idx];
+
+    const allEvidence = getAllEvidence();
+    const target = allEvidence.find((ev) => ev.id === evidenceId && ev.complaintId === c.id);
+    if (!target) throw new Error('Evidence item not found.');
+
+    const ownerId = target.user?.id;
+    if (ownerId !== activeUser.id && activeUser.role !== 'ADMIN') {
+      throw new Error('You can only delete supporting evidence you submitted.');
+    }
+
+    const remaining = allEvidence.filter((ev) => ev.id !== evidenceId);
+    setStored(STORAGE_EVIDENCE, remaining);
+
+    const enriched = enrichComplaint(c, activeUser.id, false);
+    const syncedStatus = enriched.verificationStatus || 'AWAITING_COMMUNITY_INPUT';
+    list[idx].verificationStatus = syncedStatus;
+    setStored(STORAGE_COMPLAINTS, list);
+
+    return {
+      success: true,
+      message: 'Supporting evidence removed.',
+      data: {
+        verificationStatus: syncedStatus,
       },
     };
   },
@@ -521,7 +1016,7 @@ export const mockService = {
     const rawFile = formData.get('image');
     const imageUrl =
       rawFile instanceof File && rawFile.size > 0
-        ? URL.createObjectURL(rawFile)
+        ? await fileToPreviewUrl(rawFile)
         : null;
 
     const newComplaint: Complaint = {
@@ -620,6 +1115,25 @@ export const mockService = {
       (c) => isPending(c) && (c.voteCount ?? 0) >= 5
     ).length;
 
+    const allInspections = getAllInspections();
+    const allEvidence = getAllEvidence();
+    const verificationCounts = {
+      AWAITING_COMMUNITY_INPUT: list.filter(
+        (c) => (c.verificationStatus || 'AWAITING_COMMUNITY_INPUT') === 'AWAITING_COMMUNITY_INPUT'
+      ).length,
+      COMMUNITY_CORROBORATED: list.filter(
+        (c) => c.verificationStatus === 'COMMUNITY_CORROBORATED'
+      ).length,
+      FIELD_VERIFICATION_REQUIRED: list.filter(
+        (c) => c.verificationStatus === 'FIELD_VERIFICATION_REQUIRED'
+      ).length,
+      OFFICIALLY_VERIFIED: list.filter(
+        (c) => c.verificationStatus === 'OFFICIALLY_VERIFIED'
+      ).length,
+    };
+    const pendingInspectionsCount = allInspections.filter((i) => i.status === 'ASSIGNED').length;
+    const submittedFindingsCount = allInspections.filter((i) => i.status === 'SUBMITTED').length;
+
     const totalCitizens = users.filter((u) => u.role === 'CITIZEN').length;
     const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
 
@@ -638,6 +1152,10 @@ export const mockService = {
         totalCitizens,
         totalVotes,
         communityEscalatedPending,
+        verificationCounts,
+        pendingInspectionsCount,
+        submittedFindingsCount,
+        totalEvidenceCount: allEvidence.length,
         resolutionRate,
         priorityCounts,
         highPriorityPending,
@@ -701,7 +1219,7 @@ export const mockService = {
 
     list[idx] = complaint;
     setStored(STORAGE_COMPLAINTS, list);
-    return { success: true, data: complaint };
+    return { success: true, data: enrichComplaint(complaint, getActiveUserFromStorage()?.id) };
   },
 
   updateStatus: async (
@@ -752,7 +1270,7 @@ export const mockService = {
 
     list[idx] = complaint;
     setStored(STORAGE_COMPLAINTS, list);
-    return { success: true, data: complaint };
+    return { success: true, data: enrichComplaint(complaint, getActiveUserFromStorage()?.id) };
   },
 
   assignComplaint: async (
@@ -793,7 +1311,335 @@ export const mockService = {
 
     list[idx] = complaint;
     setStored(STORAGE_COMPLAINTS, list);
-    return { success: true, data: complaint };
+    return { success: true, data: enrichComplaint(complaint, getActiveUserFromStorage()?.id) };
+  },
+
+  getStaffList: async () => {
+    initMockStorage();
+    const staff = getUsers()
+      .filter((u) => u.role === 'STAFF' || u.role === 'ADMIN')
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        department: u.department || 'General Administration',
+      }));
+    return { success: true, data: staff };
+  },
+
+  assignFieldInspection: async (
+    id: string,
+    payload: { staffId: string; assignmentNotes?: string }
+  ) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser || activeUser.role !== 'ADMIN') {
+      throw new Error('Only administrators can assign field inspections.');
+    }
+
+    const list = getComplaints();
+    const idx = list.findIndex((c) => c.id === id || c.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const complaint = list[idx];
+
+    const users = getUsers();
+    const staffMember = users.find((u) => u.id === payload.staffId && (u.role === 'STAFF' || u.role === 'ADMIN'));
+    if (!staffMember) throw new Error('Assigned staff member not found or lacks STAFF/ADMIN role.');
+
+    const inspections = getAllInspections();
+    const now = new Date().toISOString();
+    const newInspection: FieldInspectionItem = {
+      id: `ins-${Date.now()}`,
+      complaintId: complaint.id,
+      assignedById: activeUser.id,
+      staffId: staffMember.id,
+      assignmentNotes: payload.assignmentNotes?.trim() || null,
+      status: 'ASSIGNED',
+      assignedAt: now,
+      staff: {
+        id: staffMember.id,
+        name: staffMember.name,
+        department: staffMember.department || null,
+        role: staffMember.role,
+      },
+      assignedBy: {
+        id: activeUser.id,
+        name: activeUser.name,
+      },
+    };
+    inspections.unshift(newInspection);
+    setStored(STORAGE_INSPECTIONS, inspections);
+
+    complaint.verificationStatus = 'FIELD_VERIFICATION_REQUIRED';
+    complaint.updatedAt = now;
+    if (!complaint.statusHistory) complaint.statusHistory = [];
+    complaint.statusHistory.push({
+      id: `sh-${Date.now()}`,
+      complaintId: complaint.id,
+      status: complaint.status,
+      remarks: `Field verification requested: assigned to ${staffMember.name}.${payload.assignmentNotes ? ` ${payload.assignmentNotes}` : ''}`,
+      changedBy: activeUser.name,
+      createdAt: now,
+    });
+    list[idx] = complaint;
+    setStored(STORAGE_COMPLAINTS, list);
+
+    addMockNotification(
+      complaint.userId,
+      complaint.id,
+      'INSPECTION_ASSIGNED',
+      'Field Inspection Scheduled',
+      `Gram Panchayat assigned ${staffMember.name} to inspect ${complaint.complaintNumber}.`
+    );
+    addMockNotification(
+      staffMember.id,
+      complaint.id,
+      'STAFF_INSPECTION_ASSIGNED',
+      'New Field Inspection Assigned',
+      `You have been assigned to inspect complaint ${complaint.complaintNumber} at ${complaint.location}.`
+    );
+
+    return {
+      success: true,
+      message: 'Field inspection assigned successfully.',
+      data: newInspection,
+    };
+  },
+
+  submitOfficialVerification: async (
+    id: string,
+    payload: {
+      decision: OfficialVerificationDecisionType;
+      remarks: string;
+      inspectionId?: string;
+    }
+  ) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser || activeUser.role !== 'ADMIN') {
+      throw new Error('Only administrators can record official verification decisions.');
+    }
+
+    const remarks = String(payload.remarks || '').trim();
+    if (remarks.length < 5) {
+      throw new Error('Official remarks (at least 5 characters) are required.');
+    }
+
+    const list = getComplaints();
+    const idx = list.findIndex((c) => c.id === id || c.complaintNumber === id);
+    if (idx === -1) throw new Error('Complaint not found');
+    const complaint = list[idx];
+
+    const inspections = getAllInspections();
+    const now = new Date().toISOString();
+    if (payload.inspectionId) {
+      const insIdx = inspections.findIndex((ins) => ins.id === payload.inspectionId && ins.complaintId === complaint.id);
+      if (insIdx !== -1 && inspections[insIdx].status === 'SUBMITTED') {
+        inspections[insIdx] = {
+          ...inspections[insIdx],
+          status: 'REVIEWED',
+          updatedAt: now,
+        };
+      }
+    } else {
+      inspections.forEach((ins, insIdx) => {
+        if (ins.complaintId === complaint.id && ins.status === 'SUBMITTED') {
+          inspections[insIdx] = { ...ins, status: 'REVIEWED', updatedAt: now };
+        }
+      });
+    }
+    setStored(STORAGE_INSPECTIONS, inspections);
+
+    const corrs = getCorroborationsMap()[complaint.id] || [];
+    const evCount = getAllEvidence().filter((ev) => ev.complaintId === complaint.id).length;
+
+    let resultingStatus: GramSureVerificationStatus;
+    if (payload.decision === 'OFFICIALLY_VERIFIED') {
+      resultingStatus = 'OFFICIALLY_VERIFIED';
+    } else if (payload.decision === 'REINSPECTION_REQUESTED') {
+      resultingStatus = 'FIELD_VERIFICATION_REQUIRED';
+    } else {
+      resultingStatus = deriveVerificationStatus({
+        officialVerificationOutcome: 'INCONCLUSIVE',
+        latestInspectionStatus: inspections[0]?.status || null,
+        totalResponses: corrs.length,
+        supportingEvidenceCount: evCount,
+        complaintStatus: complaint.status,
+      });
+    }
+
+    const decisions = getAllDecisions();
+    const newDecision: VerificationDecisionItem = {
+      id: `vd-${Date.now()}`,
+      complaintId: complaint.id,
+      adminId: activeUser.id,
+      decision: payload.decision,
+      resultingStatus,
+      remarks,
+      inspectionId: payload.inspectionId || null,
+      createdAt: now,
+      admin: {
+        id: activeUser.id,
+        name: activeUser.name,
+      },
+    };
+    decisions.unshift(newDecision);
+    setStored(STORAGE_DECISIONS, decisions);
+
+    // Do NOT auto-transition complaint status to RESOLVED or change priority
+    complaint.verificationStatus = resultingStatus;
+    complaint.officialVerificationOutcome = payload.decision;
+    complaint.officialVerifiedAt = now;
+    complaint.updatedAt = now;
+    if (!complaint.statusHistory) complaint.statusHistory = [];
+    complaint.statusHistory.push({
+      id: `sh-${Date.now()}`,
+      complaintId: complaint.id,
+      status: complaint.status,
+      remarks: `GramSure Official Verification (${payload.decision}): ${remarks}`,
+      changedBy: activeUser.name,
+      createdAt: now,
+    });
+    list[idx] = complaint;
+    setStored(STORAGE_COMPLAINTS, list);
+
+    addMockNotification(
+      complaint.userId,
+      complaint.id,
+      'OFFICIAL_VERIFICATION_DECISION',
+      'Official Verification Decision Recorded',
+      `Verification outcome for ${complaint.complaintNumber}: ${payload.decision.replace(/_/g, ' ')}. Remarks: ${remarks}`
+    );
+
+    return {
+      success: true,
+      message: 'Official verification decision recorded.',
+      data: {
+        decision: newDecision,
+        complaint: enrichComplaint(complaint, activeUser.id),
+      },
+    };
+  },
+
+  getStaffInspections: async (params: { status?: string } = {}) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser || !['STAFF', 'ADMIN'].includes(activeUser.role)) {
+      throw new Error('Access denied: only authorised staff or administrators can view field inspections.');
+    }
+
+    const complaintsMap = new Map(getComplaints().map((c) => [c.id, enrichComplaint(c, activeUser.id)]));
+    let inspections = getAllInspections();
+    if (activeUser.role === 'STAFF') {
+      inspections = inspections.filter((ins) => ins.staffId === activeUser.id);
+    }
+    if (params.status && params.status !== 'ALL') {
+      inspections = inspections.filter((ins) => ins.status === params.status);
+    }
+
+    const enriched = inspections
+      .sort((a, b) => new Date(b.assignedAt).getTime() - new Date(a.assignedAt).getTime())
+      .map((ins) => ({
+        ...ins,
+        complaint: complaintsMap.get(ins.complaintId),
+      }));
+
+    return {
+      success: true,
+      data: enriched,
+    };
+  },
+
+  submitInspectionFinding: async (inspectionId: string, formData: FormData) => {
+    initMockStorage();
+    const activeUser = getActiveUserFromStorage();
+    if (!activeUser || !['STAFF', 'ADMIN'].includes(activeUser.role)) {
+      throw new Error('Access denied: citizens cannot submit field inspection findings.');
+    }
+
+    const inspections = getAllInspections();
+    const insIdx = inspections.findIndex((ins) => ins.id === inspectionId);
+    if (insIdx === -1) throw new Error('Field inspection assignment not found.');
+    const existing = inspections[insIdx];
+
+    if (activeUser.role === 'STAFF' && existing.staffId !== activeUser.id) {
+      throw new Error('You can only submit findings for inspections assigned to you.');
+    }
+
+    const finding = String(formData.get('finding') || '') as InspectionFinding;
+    if (!['CONFIRMED', 'PARTIALLY_CONFIRMED', 'NOT_FOUND'].includes(finding)) {
+      throw new Error('Finding must be CONFIRMED, PARTIALLY_CONFIRMED, or NOT_FOUND.');
+    }
+    const inspectionNotes = String(formData.get('inspectionNotes') || '').trim();
+    if (inspectionNotes.length < 5) {
+      throw new Error('Please provide detailed inspection notes (at least 5 characters).');
+    }
+
+    const inspectedAtRaw = String(formData.get('inspectedAt') || '').trim();
+    const inspectedAt =
+      inspectedAtRaw && !Number.isNaN(new Date(inspectedAtRaw).getTime())
+        ? new Date(inspectedAtRaw).toISOString()
+        : new Date().toISOString();
+    const latRaw = formData.get('latitude');
+    const lngRaw = formData.get('longitude');
+    const latitude = latRaw !== null && latRaw !== '' ? Number(latRaw) : existing.latitude ?? null;
+    const longitude = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : existing.longitude ?? null;
+
+    const rawFile = formData.get('image');
+    let photoUrl = existing.photoUrl || null;
+    if (rawFile instanceof File && rawFile.size > 0) {
+      photoUrl = await fileToPreviewUrl(rawFile);
+    }
+
+    const updatedInspection: FieldInspectionItem = {
+      ...existing,
+      status: 'SUBMITTED',
+      finding,
+      inspectionNotes,
+      photoUrl,
+      latitude: latitude !== null && !Number.isNaN(latitude) ? latitude : null,
+      longitude: longitude !== null && !Number.isNaN(longitude) ? longitude : null,
+      inspectedAt,
+    };
+    inspections[insIdx] = updatedInspection;
+    setStored(STORAGE_INSPECTIONS, inspections);
+
+    const list = getComplaints();
+    const cIdx = list.findIndex((c) => c.id === existing.complaintId);
+    let verificationStatus: GramSureVerificationStatus = 'FIELD_VERIFICATION_REQUIRED';
+    if (cIdx !== -1) {
+      const complaint = list[cIdx];
+      verificationStatus = complaint.verificationStatus || 'FIELD_VERIFICATION_REQUIRED';
+      if (!complaint.statusHistory) complaint.statusHistory = [];
+      complaint.statusHistory.push({
+        id: `sh-${Date.now()}`,
+        complaintId: complaint.id,
+        status: complaint.status,
+        remarks: `Field findings submitted by ${activeUser.name}: ${finding} — ${inspectionNotes}`,
+        changedBy: activeUser.name,
+        createdAt: new Date().toISOString(),
+      });
+      list[cIdx] = complaint;
+      setStored(STORAGE_COMPLAINTS, list);
+
+      addMockNotification(
+        complaint.userId,
+        complaint.id,
+        'FIELD_FINDINGS_SUBMITTED',
+        'Field Inspection Completed',
+        `Field staff submitted inspection findings (${finding.replace(/_/g, ' ')}) for ${complaint.complaintNumber}. Admin review pending.`
+      );
+    }
+
+    return {
+      success: true,
+      message: 'Field findings submitted for administrator review.',
+      data: {
+        inspection: updatedInspection,
+        verificationStatus,
+      },
+    };
   },
 
   getUsers: async (params: any = {}) => {
@@ -925,8 +1771,9 @@ export const mockService = {
     const headers = [
       'Complaint ID',
       'Priority',
-      'Citizen Votes',
-      'Credibility',
+      'Citizen Corroborations',
+      'Supporting Evidence Count',
+      'GramSure Verification',
       'Category',
       'Title',
       'Description',
@@ -953,7 +1800,8 @@ export const mockService = {
         escapeCsv(c.complaintNumber),
         escapeCsv(c.priority || 'MEDIUM'),
         escapeCsv(c.voteCount ?? 0),
-        escapeCsv(c.credibility?.label || 'Needs Field Check'),
+        escapeCsv(c.gramSureSummary?.supportingEvidenceCount ?? 0),
+        escapeCsv(c.verificationStatus || 'AWAITING_COMMUNITY_INPUT'),
         escapeCsv(c.category),
         escapeCsv(c.title),
         escapeCsv(c.description),

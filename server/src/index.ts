@@ -11,6 +11,7 @@ import authRoutes from './routes/auth.routes';
 import publicRoutes from './routes/public.routes';
 import complaintRoutes from './routes/complaint.routes';
 import adminRoutes from './routes/admin.routes';
+import staffRoutes from './routes/staff.routes';
 import notificationRoutes from './routes/notification.routes';
 
 const app = express();
@@ -42,6 +43,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/staff', staffRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 // Health check endpoint

@@ -1,9 +1,14 @@
-import { COMPLAINT_PRIORITIES, COMPLAINT_STATUSES } from '../validators/schemas';
+import {
+  COMPLAINT_PRIORITIES,
+  COMPLAINT_STATUSES,
+  VERIFICATION_STATUS_VALUES,
+} from '../validators/schemas';
 
 export interface ComplaintFilterQuery {
   search?: string;
   status?: string;
   priority?: string;
+  verificationStatus?: string;
   category?: string;
   department?: string;
   dateRange?: string;
@@ -11,6 +16,7 @@ export interface ComplaintFilterQuery {
 
 const PRIORITY_SET = new Set<string>(COMPLAINT_PRIORITIES);
 const STATUS_SET = new Set<string>(COMPLAINT_STATUSES);
+const VERIFICATION_STATUS_SET = new Set<string>(VERIFICATION_STATUS_VALUES);
 
 export function expandStatusFilter(rawStatus?: string): string[] | null {
   if (!rawStatus) return null;
@@ -85,6 +91,15 @@ export function buildComplaintWhere(
 
   if (query.category && query.category !== 'ALL') {
     where.category = query.category;
+  }
+
+  if (query.verificationStatus && query.verificationStatus !== 'ALL') {
+    const cleanVer = query.verificationStatus.trim().toUpperCase();
+    if (VERIFICATION_STATUS_SET.has(cleanVer)) {
+      where.verificationStatus = cleanVer;
+    } else {
+      where.verificationStatus = '__NO_MATCH__';
+    }
   }
 
   if (query.department && query.department !== 'ALL') {
