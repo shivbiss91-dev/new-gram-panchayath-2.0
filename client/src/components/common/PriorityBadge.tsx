@@ -1,6 +1,7 @@
 import React from 'react';
 import { ComplaintPriority } from '../../types';
 import { AlertTriangle, Minus, ArrowDown } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface PriorityBadgeProps {
   priority?: ComplaintPriority | string | null;
@@ -22,6 +23,7 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({
   showPriorityWord = false,
 }) => {
   const normalized = normalizePriority(priority);
+  const { t } = useLanguage();
 
   const configs: Record<
     ComplaintPriority,
@@ -60,11 +62,11 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({
 
   return (
     <span
-      title={`${normalized.charAt(0) + normalized.slice(1).toLowerCase()} Priority`}
+      title={t(`priority.${normalized}_full`)}
       className={`inline-flex items-center rounded-full border whitespace-nowrap ${config.bg} ${config.text} ${config.border} ${sizeClasses[size]}`}
     >
       {config.icon}
-      <span>{config.label}</span>
+      <span>{showPriorityWord ? t(`priority.${normalized}_full`) : t(`priority.${normalized}`)}</span>
     </span>
   );
 };

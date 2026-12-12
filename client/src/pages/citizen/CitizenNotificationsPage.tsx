@@ -6,8 +6,10 @@ import { useToast } from '../../context/ToastContext';
 import { Bell, CheckCheck, Clock, ExternalLink, Inbox } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CitizenNotificationsPage: React.FC = () => {
+  const { t } = useLanguage();
   const { success, error: toastError } = useToast();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,9 +36,9 @@ export const CitizenNotificationsPage: React.FC = () => {
     try {
       await notificationApi.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      success('All notifications marked as read.');
+      success(t('acc.notif.markAllSuccess'));
     } catch (err) {
-      toastError('Failed to mark all as read.');
+      toastError(t('acc.notif.markAllFailed'));
     }
   };
 
@@ -58,10 +60,10 @@ export const CitizenNotificationsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Notifications Center
+            {t('acc.notif.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time updates regarding status transitions, assignments, and resolution feedback.
+            {t('acc.notif.subtitle')}
           </p>
         </div>
 
@@ -72,7 +74,7 @@ export const CitizenNotificationsPage: React.FC = () => {
             onClick={handleMarkAllRead}
             leftIcon={<CheckCheck className="w-4 h-4 text-cyber-blue" />}
           >
-            Mark All as Read ({unreadCount})
+            {t('acc.notif.markAll', { count: unreadCount })}
           </Button>
         )}
       </div>
@@ -89,8 +91,8 @@ export const CitizenNotificationsPage: React.FC = () => {
           </div>
         ) : notifications.length === 0 ? (
           <EmptyState
-            title="No notifications yet"
-            description="You are all caught up! You will receive live alerts here whenever an officer reviews or updates your complaints."
+            title={t('acc.notif.emptyTitle')}
+            description={t('acc.notif.emptyDesc')}
             icon={<Bell className="w-8 h-8 text-slate-400" />}
           />
         ) : (
@@ -127,7 +129,7 @@ export const CitizenNotificationsPage: React.FC = () => {
                       onClick={() => handleMarkSingleRead(item.id)}
                       className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded hover:bg-slate-200/60 transition-colors"
                     >
-                      Mark read
+                      {t('acc.notif.markRead')}
                     </button>
                   )}
 
@@ -138,7 +140,7 @@ export const CitizenNotificationsPage: React.FC = () => {
                     >
                       <Button variant="outline" size="sm" className="text-[11px] py-1 px-2.5">
                         <ExternalLink className="w-3 h-3 mr-1" />
-                        View Complaint
+                        {t('acc.notif.viewComplaint')}
                       </Button>
                     </Link>
                   )}

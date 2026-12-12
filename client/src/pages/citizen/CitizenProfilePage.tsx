@@ -3,8 +3,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { User, Mail, Phone, MapPin, Lock, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/common/Button';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CitizenProfilePage: React.FC = () => {
+  const { t } = useLanguage();
   const { user, updateProfile, changePassword } = useAuth();
   const { success, error: toastError } = useToast();
 
@@ -24,7 +26,7 @@ export const CitizenProfilePage: React.FC = () => {
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !mobile.trim() || !address.trim()) {
-      toastError('Please fill out all profile fields.');
+      toastError(t('acc.profile.errFillAll'));
       return;
     }
 
@@ -36,9 +38,9 @@ export const CitizenProfilePage: React.FC = () => {
         mobile: mobile.trim(),
         address: address.trim(),
       });
-      success('Profile details updated successfully!');
+      success(t('acc.profile.updated'));
     } catch (err: any) {
-      toastError(err.message || 'Failed to update profile.');
+      toastError(err.message || t('acc.profile.errUpdate'));
     } finally {
       setIsUpdatingProfile(false);
     }
@@ -47,27 +49,27 @@ export const CitizenProfilePage: React.FC = () => {
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
-      toastError('Please enter your current password.');
+      toastError(t('acc.profile.errCurrent'));
       return;
     }
     if (newPassword.length < 6) {
-      toastError('New password must be at least 6 characters.');
+      toastError(t('acc.profile.errNewShort'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      toastError('New passwords do not match.');
+      toastError(t('acc.profile.errNewMismatch'));
       return;
     }
 
     setIsChangingPassword(true);
     try {
       await changePassword({ currentPassword, newPassword });
-      success('Password changed successfully!');
+      success(t('acc.profile.passwordChanged'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      toastError(err.message || 'Failed to change password.');
+      toastError(err.message || t('acc.profile.errPassword'));
     } finally {
       setIsChangingPassword(false);
     }
@@ -77,10 +79,10 @@ export const CitizenProfilePage: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-8">
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Profile & Security Settings
+          {t('acc.profile.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Manage your personal information, ward address, and account credentials.
+          {t('acc.profile.subtitle')}
         </p>
       </div>
 
@@ -91,8 +93,8 @@ export const CitizenProfilePage: React.FC = () => {
             <User className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Personal Information</h2>
-            <p className="text-xs text-slate-400">Used for complaint updates and SMS alerts</p>
+            <h2 className="text-base font-bold text-slate-900">{t('acc.profile.personalTitle')}</h2>
+            <p className="text-xs text-slate-400">{t('acc.profile.personalSubtitle')}</p>
           </div>
         </div>
 
@@ -100,7 +102,7 @@ export const CitizenProfilePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Full Name *
+                {t('acc.field.fullName')}
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -116,7 +118,7 @@ export const CitizenProfilePage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Mobile Number *
+                {t('acc.field.mobile')}
               </label>
               <div className="relative">
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -134,7 +136,7 @@ export const CitizenProfilePage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Email Address *
+              {t('acc.field.email')}
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -150,7 +152,7 @@ export const CitizenProfilePage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Residential Ward / Village Address *
+              {t('acc.profile.addressLabel')}
             </label>
             <div className="relative">
               <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -171,7 +173,7 @@ export const CitizenProfilePage: React.FC = () => {
               isLoading={isUpdatingProfile}
               leftIcon={<Save className="w-4 h-4" />}
             >
-              Save Profile Changes
+              {t('acc.profile.save')}
             </Button>
           </div>
         </form>
@@ -184,21 +186,21 @@ export const CitizenProfilePage: React.FC = () => {
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Change Password</h2>
-            <p className="text-xs text-slate-400">Keep your account secure with a strong password</p>
+            <h2 className="text-base font-bold text-slate-900">{t('acc.profile.passwordTitle')}</h2>
+            <p className="text-xs text-slate-400">{t('acc.profile.passwordSubtitle')}</p>
           </div>
         </div>
 
         <form onSubmit={handlePasswordSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Current Password *
+              {t('acc.profile.currentLabel')}
             </label>
             <input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
+              placeholder={t('acc.profile.currentPlaceholder')}
               required
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
@@ -207,13 +209,13 @@ export const CitizenProfilePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                New Password *
+                {t('acc.profile.newLabel')}
               </label>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+                placeholder={t('acc.field.minChars')}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
@@ -221,13 +223,13 @@ export const CitizenProfilePage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Confirm New Password *
+                {t('acc.profile.confirmNewLabel')}
               </label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-type new password"
+                placeholder={t('acc.profile.confirmNewPlaceholder')}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
@@ -242,7 +244,7 @@ export const CitizenProfilePage: React.FC = () => {
               isLoading={isChangingPassword}
               leftIcon={<ShieldCheck className="w-4 h-4" />}
             >
-              Update Password
+              {t('acc.profile.updatePassword')}
             </Button>
           </div>
         </form>

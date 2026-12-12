@@ -4,8 +4,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { ShieldAlert, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/common/Button';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const AdminLoginPage: React.FC = () => {
+  const { t } = useLanguage();
   const { login } = useAuth();
   const { success, error } = useToast();
   const navigate = useNavigate();
@@ -24,14 +26,14 @@ export const AdminLoginPage: React.FC = () => {
     try {
       const user = await login(identifier.trim(), password);
       if (user.role !== 'ADMIN') {
-        error('This portal is restricted to authorized Gram Panchayat Officers only.');
+        error(t('acc.admin.errRestricted'));
         navigate('/citizen/dashboard');
         return;
       }
-      success(`Welcome Officer, ${user.name}!`);
+      success(t('acc.admin.welcome', { name: user.name }));
       navigate(from && from.startsWith('/admin') ? from : '/admin/dashboard', { replace: true });
     } catch (err: any) {
-      error(err.message || 'Invalid administrative credentials.');
+      error(err.message || t('acc.admin.errInvalid'));
     } finally {
       setIsLoading(false);
     }
@@ -45,20 +47,20 @@ export const AdminLoginPage: React.FC = () => {
             <ShieldAlert className="w-8 h-8" />
           </div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-cyber-cyan bg-cyber-dark/80 px-2.5 py-1 rounded-full border border-cyber-cyan/30">
-            Official Access Only
+            {t('acc.admin.badge')}
           </span>
           <h2 className="text-2xl font-extrabold text-white tracking-tight">
-            Panchayat Officer Console
+            {t('acc.admin.title')}
           </h2>
           <p className="text-xs text-slate-400">
-            Administrative access for Gram Sevak, Sarpanch, and Departmental Engineers.
+            {t('acc.admin.subtitle')}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Official Email or ID
+              {t('acc.admin.idLabel')}
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -74,7 +76,7 @@ export const AdminLoginPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Admin Password
+              {t('acc.admin.passwordLabel')}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -95,12 +97,12 @@ export const AdminLoginPage: React.FC = () => {
             isLoading={isLoading}
             rightIcon={<ShieldCheck className="w-4 h-4" />}
           >
-            Authenticate & Open Console
+            {t('acc.admin.submit')}
           </Button>
         </form>
 
         <div className="p-3 bg-cyber-dark/70 rounded-xl border border-slate-800 text-[11px] text-slate-400 text-center">
-          Demo Admin prefilled. Authorized IP logging active.
+          {t('acc.admin.footer')}
         </div>
       </div>
     </div>

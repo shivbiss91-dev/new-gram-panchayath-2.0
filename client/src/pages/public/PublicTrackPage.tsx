@@ -10,8 +10,10 @@ import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { CredibilityBadge } from '../../components/common/CredibilityBadge';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import { Timeline } from '../../components/common/Timeline';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const PublicTrackPage: React.FC = () => {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const initialId = searchParams.get('id') || '';
 
@@ -31,10 +33,10 @@ export const PublicTrackPage: React.FC = () => {
       if (res.success && res.data) {
         setComplaint(res.data);
       } else {
-        setError(res.message || 'Complaint not found.');
+        setError(res.message || t('acc.track.errNotFound'));
       }
     } catch (err: any) {
-      setError(err.message || 'Unable to track complaint. Please verify the ID.');
+      setError(err.message || t('acc.track.errUnable'));
     } finally {
       setIsLoading(false);
     }
@@ -56,13 +58,13 @@ export const PublicTrackPage: React.FC = () => {
       {/* Header */}
       <div className="text-center space-y-2">
         <span className="text-xs font-bold uppercase tracking-wider text-cyber-blue">
-          Live Tracking System
+          {t('acc.track.badge')}
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Track Your Civic Complaint
+          {t('acc.track.title')}
         </h1>
         <p className="text-sm text-slate-500 max-w-md mx-auto">
-          Enter your unique Gram Panchayat Complaint ID to view live progress, officer assignments, and field remarks.
+          {t('acc.track.subtitle')}
         </p>
       </div>
 
@@ -75,19 +77,19 @@ export const PublicTrackPage: React.FC = () => {
               type="text"
               value={complaintNumber}
               onChange={(e) => setComplaintNumber(e.target.value)}
-              placeholder="Enter Complaint ID (e.g. GP-2026-0001)"
+              placeholder={t('acc.field.complaintIdPlaceholder')}
               className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-300 text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan focus:border-transparent font-mono uppercase"
               required
             />
           </div>
           <Button type="submit" size="md" isLoading={isLoading}>
-            Track Complaint
+            {t('nav.trackComplaint')}
           </Button>
         </form>
 
         {/* Demo Quick Lookup helper */}
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span>Quick Demo IDs to test:</span>
+          <span>{t('acc.track.demoIds')}</span>
           {['GP-2026-0001', 'GP-2026-0003', 'GP-2026-0006', 'GP-2026-0010'].map((id) => (
             <button
               key={id}
@@ -140,10 +142,10 @@ export const PublicTrackPage: React.FC = () => {
 
             <div className="text-right bg-slate-50 p-3 rounded-xl border border-slate-100">
               <span className="text-[11px] font-bold text-slate-400 uppercase block">
-                Responsible Division
+                {t('acc.track.division')}
               </span>
               <span className="text-xs font-bold text-slate-700 block mt-0.5">
-                {complaint.assignedDepartment || 'Pending Assignment'}
+                {complaint.assignedDepartment || t('acc.track.pendingAssignment')}
               </span>
             </div>
           </div>
@@ -153,7 +155,7 @@ export const PublicTrackPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-slate-400 flex-shrink-0" />
               <div>
-                <span className="text-slate-400 block text-[10px] font-bold uppercase">Location</span>
+                <span className="text-slate-400 block text-[10px] font-bold uppercase">{t('acc.track.location')}</span>
                 <span className="font-semibold text-slate-800">{complaint.location}</span>
               </div>
             </div>
@@ -161,7 +163,7 @@ export const PublicTrackPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-slate-400 flex-shrink-0" />
               <div>
-                <span className="text-slate-400 block text-[10px] font-bold uppercase">Submitted On</span>
+                <span className="text-slate-400 block text-[10px] font-bold uppercase">{t('acc.track.submittedOn')}</span>
                 <span className="font-semibold text-slate-800">
                   {new Date(complaint.submittedAt).toLocaleDateString(undefined, {
                     dateStyle: 'medium',
@@ -173,13 +175,13 @@ export const PublicTrackPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-slate-400 flex-shrink-0" />
               <div>
-                <span className="text-slate-400 block text-[10px] font-bold uppercase">Resolution Date</span>
+                <span className="text-slate-400 block text-[10px] font-bold uppercase">{t('acc.track.resolutionDate')}</span>
                 <span className="font-semibold text-slate-800">
                   {complaint.resolvedAt
                     ? new Date(complaint.resolvedAt).toLocaleDateString(undefined, {
                         dateStyle: 'medium',
                       })
-                    : 'In Process'}
+                    : t('acc.track.inProcess')}
                 </span>
               </div>
             </div>
@@ -187,7 +189,7 @@ export const PublicTrackPage: React.FC = () => {
 
           {/* Description */}
           <div>
-            <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">Complaint Description</h4>
+            <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">{t('acc.track.description')}</h4>
             <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100 whitespace-pre-wrap">
               {complaint.description}
             </p>
@@ -196,11 +198,11 @@ export const PublicTrackPage: React.FC = () => {
           {/* Evidence Image Preview if attached */}
           {complaint.imageUrl && (
             <div>
-              <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">Attached Photographic Evidence</h4>
+              <h4 className="text-xs font-bold uppercase text-slate-400 mb-2">{t('acc.track.evidence')}</h4>
               <div className="w-48 h-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
                 <img
                   src={resolveComplaintImageUrl(complaint.imageUrl) || ''}
-                  alt="Complaint evidence"
+                  alt={t('acc.track.evidenceAlt')}
                   className="w-full h-full object-cover"
                 />
               </div>

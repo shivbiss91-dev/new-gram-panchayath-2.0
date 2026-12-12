@@ -1,5 +1,6 @@
 import React from 'react';
 import { ComplaintStatus } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 import {
   Clock,
   Search,
@@ -16,6 +17,7 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
   const normalized = status.toUpperCase();
+  const { tValue } = useLanguage();
 
   const configs: Record<
     string,
@@ -84,7 +86,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
       className={`inline-flex items-center rounded-full border ${config.bg} ${config.text} ${config.border} ${sizeClasses[size]}`}
     >
       {config.icon}
-      <span>{config.label}</span>
+      <span>{configs[normalized] ? tValue('status', normalized) : config.label}</span>
     </span>
   );
 };

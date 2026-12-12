@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -12,6 +13,7 @@ import {
 
 export const MobileBottomNav: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
+  const { t } = useLanguage();
 
   if (!isAuthenticated) return null;
 
@@ -20,22 +22,22 @@ export const MobileBottomNav: React.FC = () => {
 
   const items = isAdmin
     ? [
-        { label: 'Overview', path: '/admin/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-        { label: 'Complaints', path: '/admin/complaints', icon: <ClipboardList className="w-5 h-5" /> },
-        { label: 'Reports', path: '/admin/reports', icon: <Search className="w-5 h-5" /> },
-        { label: 'Profile', path: '/admin/profile', icon: <User className="w-5 h-5" /> },
+        { label: t('mnav.overview'), path: '/admin/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+        { label: t('mnav.complaints'), path: '/admin/complaints', icon: <ClipboardList className="w-5 h-5" /> },
+        { label: t('mnav.reports'), path: '/admin/reports', icon: <Search className="w-5 h-5" /> },
+        { label: t('mnav.profile'), path: '/admin/profile', icon: <User className="w-5 h-5" /> },
       ]
     : isStaff
     ? [
-        { label: 'Inspections', path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
-        { label: 'Profile', path: '/staff/profile', icon: <User className="w-5 h-5" /> },
+        { label: t('mnav.inspections'), path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
+        { label: t('mnav.profile'), path: '/staff/profile', icon: <User className="w-5 h-5" /> },
       ]
     : [
-        { label: 'Home', path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-        { label: 'Complaints', path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
-        { label: 'Report', path: '/citizen/complaints/new', icon: <PlusCircle className="w-6 h-6 text-cyber-cyan" />, isAction: true },
-        { label: 'Track', path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
-        { label: 'Profile', path: '/citizen/profile', icon: <User className="w-5 h-5" /> },
+        { label: t('mnav.home'), path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+        { label: t('mnav.complaints'), path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
+        { label: t('mnav.report'), path: '/citizen/complaints/new', icon: <PlusCircle className="w-6 h-6 text-cyber-cyan" />, isAction: true },
+        { label: t('mnav.track'), path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
+        { label: t('mnav.profile'), path: '/citizen/profile', icon: <User className="w-5 h-5" /> },
       ];
 
   return (

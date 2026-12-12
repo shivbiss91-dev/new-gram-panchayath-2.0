@@ -23,7 +23,7 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Malayalam', 'system-ui', '-apple-system', 'sans-serif'],
       },
       boxShadow: {
         'cyber-sm': '0 2px 8px -2px rgba(0, 200, 255, 0.15)',
