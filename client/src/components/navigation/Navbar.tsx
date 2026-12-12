@@ -16,8 +16,11 @@ import {
   Search,
 } from 'lucide-react';
 import { Button } from '../common/Button';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const Navbar: React.FC = () => {
+  const { t } = useLanguage();
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,11 +62,11 @@ export const Navbar: React.FC = () => {
   };
 
   const navLinks = [
-    { label: 'Home', path: '/' },
-    { label: 'About', path: '/about' },
-    { label: 'Services', path: '/services' },
-    { label: 'Community', path: '/community' },
-    { label: 'Track Complaint', path: '/track' },
+    { labelKey: 'mnav.home', path: '/' },
+    { labelKey: 'pub.nav.about', path: '/about' },
+    { labelKey: 'pub.nav.services', path: '/services' },
+    { labelKey: 'pub.nav.community', path: '/community' },
+    { labelKey: 'nav.trackComplaint', path: '/track' },
   ];
 
   return (
@@ -76,19 +79,19 @@ export const Navbar: React.FC = () => {
           </div>
           <div className="flex flex-col">
             <span className="font-extrabold text-base tracking-wide text-white leading-tight flex items-center gap-1.5">
-              GRAM PANCHAYAT
+              {t('app.gramPanchayat')}
               <span className="text-[10px] bg-cyber-cyan/20 text-cyber-cyan px-1.5 py-0.5 rounded font-mono font-bold tracking-normal">
-                CIVIC
+                {t('pub.nav.civicBadge')}
               </span>
             </span>
             <span className="text-[11px] font-semibold text-cyber-cyan tracking-wider uppercase">
-              Digital Complaint Portal
+              {t('pub.nav.tagline')}
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 bg-cyber-dark/80 px-3 py-1.5 rounded-full border border-slate-700/60 shadow-inner">
+        <nav className="hidden xl:flex items-center gap-1 bg-cyber-dark/80 px-3 py-1.5 rounded-full border border-slate-700/60 shadow-inner">
           {navLinks.map((link) => {
             const isActive = location.pathname === link.path;
             return (
@@ -101,14 +104,15 @@ export const Navbar: React.FC = () => {
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                {link.label}
+                {t(link.labelKey)}
               </Link>
             );
           })}
         </nav>
 
         {/* Right Action Buttons */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden xl:flex items-center gap-3">
+          <LanguageSwitcher compact />
           {isAuthenticated && user ? (
             <div className="flex items-center gap-3">
               {/* Notifications Dropdown */}
@@ -117,7 +121,7 @@ export const Navbar: React.FC = () => {
                   type="button"
                   onClick={() => setNotificationsOpen(!notificationsOpen)}
                   className="relative p-2.5 rounded-xl bg-cyber-dark border border-slate-700/80 hover:border-cyber-cyan/50 text-slate-300 hover:text-white transition-colors"
-                  aria-label="Notifications"
+                  aria-label={t('nav.notifications')}
                 >
                   <Bell className="w-5 h-5" />
                   {unreadCount > 0 && (
@@ -132,21 +136,21 @@ export const Navbar: React.FC = () => {
                   <div className="absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 text-slate-900 z-50 overflow-hidden animate-in fade-in duration-150">
                     <div className="p-3.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
                       <span className="font-bold text-xs uppercase tracking-wider text-slate-700">
-                        Notifications ({unreadCount})
+                        {t('pub.nav.notificationsCount', { count: unreadCount })}
                       </span>
                       {unreadCount > 0 && (
                         <button
                           onClick={handleMarkAllRead}
                           className="text-[11px] font-semibold text-cyber-blue hover:underline"
                         >
-                          Mark all as read
+                          {t('pub.nav.markAllRead')}
                         </button>
                       )}
                     </div>
                     <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                       {notifications.length === 0 ? (
                         <div className="p-6 text-center text-xs text-slate-400">
-                          No notifications at the moment
+                          {t('pub.nav.noNotifications')}
                         </div>
                       ) : (
                         notifications.map((n) => (
@@ -180,7 +184,7 @@ export const Navbar: React.FC = () => {
                         className="text-xs font-semibold text-cyber-blue hover:underline"
                         onClick={() => setNotificationsOpen(false)}
                       >
-                        View all notifications
+                        {t('pub.nav.viewAllNotifications')}
                       </Link>
                     </div>
                   </div>
@@ -207,10 +211,10 @@ export const Navbar: React.FC = () => {
                   </span>
                   <span className="text-[10px] font-semibold text-cyber-cyan">
                     {user.role === 'ADMIN'
-                      ? 'Officer'
+                      ? t('pub.nav.roleOfficer')
                       : user.role === 'STAFF'
-                      ? 'Inspector'
-                      : 'Citizen'}
+                      ? t('pub.nav.roleInspector')
+                      : t('pub.nav.roleCitizen')}
                   </span>
                 </div>
               </Link>
@@ -222,7 +226,8 @@ export const Navbar: React.FC = () => {
                   navigate('/login');
                 }}
                 className="p-2.5 rounded-xl bg-cyber-dark hover:bg-rose-950/60 border border-slate-700/80 hover:border-rose-500/50 text-slate-300 hover:text-rose-400 transition-colors"
-                title="Logout"
+                title={t('nav.signOut')}
+                aria-label={t('nav.signOut')}
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -231,12 +236,12 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-2">
               <Link to="/login">
                 <Button variant="ghost" size="sm" className="text-slate-200 hover:text-white">
-                  Log In
+                  {t('pub.nav.logIn')}
                 </Button>
               </Link>
               <Link to="/register">
                 <Button variant="primary" size="sm">
-                  Register
+                  {t('pub.nav.register')}
                 </Button>
               </Link>
             </div>
@@ -244,11 +249,12 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-2">
+        <div className="flex xl:hidden items-center gap-2">
           {isAuthenticated && (
             <button
               onClick={() => navigate(user?.role === 'ADMIN' ? '/admin/dashboard' : '/citizen/notifications')}
               className="relative p-2 rounded-lg bg-cyber-dark text-slate-300"
+              aria-label={t('nav.notifications')}
             >
               <Bell className="w-5 h-5" />
               {unreadCount > 0 && (
@@ -263,7 +269,7 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-xl bg-cyber-dark border border-slate-700 text-slate-300 hover:text-white"
-            aria-label="Toggle menu"
+            aria-label={t('pub.nav.toggleMenu')}
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -272,7 +278,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-cyber-midnight border-b border-cyber-cyan/20 px-4 pt-3 pb-6 animate-in slide-in-from-top-4 duration-200">
+        <div className="xl:hidden bg-cyber-midnight border-b border-cyber-cyan/20 px-4 pt-3 pb-6 animate-in slide-in-from-top-4 duration-200">
           <div className="space-y-1">
             {navLinks.map((link) => (
               <Link
@@ -284,12 +290,13 @@ export const Navbar: React.FC = () => {
                     : 'text-slate-200 hover:bg-cyber-dark'
                 }`}
               >
-                {link.label}
+                {t(link.labelKey)}
               </Link>
             ))}
           </div>
 
           <div className="mt-5 pt-4 border-t border-slate-800 space-y-2">
+            <LanguageSwitcher fullWidth className="py-2.5 text-sm" />
             {isAuthenticated && user ? (
               <>
                 <Link
@@ -302,12 +309,11 @@ export const Navbar: React.FC = () => {
                   }
                   className="block w-full py-2.5 px-4 text-center rounded-xl bg-gradient-to-r from-cyber-cyan to-cyber-blue text-cyber-deep font-bold text-sm shadow-sm"
                 >
-                  Go to{' '}
                   {user.role === 'ADMIN'
-                    ? 'Admin Portal'
+                    ? t('pub.nav.goAdminPortal')
                     : user.role === 'STAFF'
-                    ? 'Field Inspections'
-                    : 'My Dashboard'}
+                    ? t('pub.nav.goFieldInspections')
+                    : t('pub.nav.goMyDashboard')}
                 </Link>
                 <button
                   type="button"
@@ -317,7 +323,7 @@ export const Navbar: React.FC = () => {
                   }}
                   className="w-full py-2.5 px-4 text-center rounded-xl bg-slate-800 text-rose-300 font-semibold text-sm hover:bg-slate-700"
                 >
-                  Log Out
+                  {t('nav.signOut')}
                 </button>
               </>
             ) : (
@@ -326,13 +332,13 @@ export const Navbar: React.FC = () => {
                   to="/login"
                   className="py-2.5 text-center rounded-xl border border-slate-700 text-white font-semibold text-sm hover:bg-cyber-dark"
                 >
-                  Log In
+                  {t('pub.nav.logIn')}
                 </Link>
                 <Link
                   to="/register"
                   className="py-2.5 text-center rounded-xl bg-gradient-to-r from-cyber-cyan to-cyber-blue text-cyber-deep font-bold text-sm shadow-sm"
                 >
-                  Register
+                  {t('pub.nav.register')}
                 </Link>
               </div>
             )}
