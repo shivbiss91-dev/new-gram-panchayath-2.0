@@ -9,6 +9,7 @@ import {
   StaffMemberSummary,
 } from '../../types';
 import { useToast } from '../../context/ToastContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import {
   ArrowLeft,
@@ -73,13 +74,14 @@ const CATEGORY_TO_DEPARTMENT: Record<string, string> = {
   Other: 'Administration',
 };
 
-const ALLOWED_STATUSES:{ label: string; value: ComplaintStatus }[] = [
-  { label: 'Submitted (New)', value: 'SUBMITTED' },
-  { label: 'Under Review', value: 'UNDER_REVIEW' },
-  { label: 'Assigned', value: 'ASSIGNED' },
-  { label: 'In Progress', value: 'IN_PROGRESS' },
-  { label: 'Resolved', value: 'RESOLVED' },
-  { label: 'Rejected', value: 'REJECTED' },
+// Option label keys are translated at render time.
+const ALLOWED_STATUSES: { labelKey: string; value: ComplaintStatus }[] = [
+  { labelKey: 'adet.st.submittedNew', value: 'SUBMITTED' },
+  { labelKey: 'status.UNDER_REVIEW', value: 'UNDER_REVIEW' },
+  { labelKey: 'status.ASSIGNED', value: 'ASSIGNED' },
+  { labelKey: 'status.IN_PROGRESS', value: 'IN_PROGRESS' },
+  { labelKey: 'status.RESOLVED', value: 'RESOLVED' },
+  { labelKey: 'status.REJECTED', value: 'REJECTED' },
 ];
 
 const VALID_TRANSITIONS: Record<ComplaintStatus, ComplaintStatus[]> = {
@@ -96,13 +98,17 @@ function isValidStatusTransition(current: ComplaintStatus, target: ComplaintStat
   return VALID_TRANSITIONS[current]?.includes(target) ?? false;
 }
 
-const PRIORITY_OPTIONS: { label: string; value: ComplaintPriority; hint: string }[] = [
-  { label: 'High', value: 'HIGH', hint: 'Critical safety hazard / urgent disruption' },
-  { label: 'Medium', value: 'MEDIUM', hint: 'Standard repair within normal SLA' },
-  { label: 'Low', value: 'LOW', hint: 'Routine upkeep & non-urgent work' },
+// Labels come from 'priority.<VALUE>', hints from 'adet.prio.hint.<VALUE>'.
+const PRIORITY_OPTIONS: ComplaintPriority[] = ['HIGH', 'MEDIUM', 'LOW'];
+
+const DECISION_OPTIONS: { labelKey: string; value: OfficialVerificationDecisionType }[] = [
+  { labelKey: 'det.decision.OFFICIALLY_VERIFIED', value: 'OFFICIALLY_VERIFIED' },
+  { labelKey: 'adet.ver.reinspection', value: 'REINSPECTION_REQUESTED' },
+  { labelKey: 'det.decision.INCONCLUSIVE', value: 'INCONCLUSIVE' },
 ];
 
 export const AdminComplaintDetail: React.FC = () => {
+  const { t, tValue } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const { success, error: toastError } = useToast();
@@ -188,10 +194,11 @@ export const AdminComplaintDetail: React.FC = () => {
           setAssignStaff(record.assignedStaff || DEFAULT_STAFF[suggestedDept] || '');
         }
       } else {
-        setLoadError(res.message || 'Complaint not found.');
+        // Fallbacks are stored as translation keys and translated at render.
+        setLoadError(res.message || 'adet.err.notFound');
       }
     } catch (err: any) {
-      setLoadError(err.message || 'Failed to retrieve complaint details.');
+      setLoadError(err.message || 'adet.err.loadFailed');
     } finally {
       setIsLoading(false);
     }
@@ -212,14 +219,14 @@ export const AdminComplaintDetail: React.FC = () => {
         remarks: priorityRemarks.trim() || undefined,
       });
       if (res.success) {
-        success(`Priority updated to ${newPriority}!`);
+        success(t('adet.t.priorityUpdated', { priority: tValue('priority', newPriority) }));
         setPriorityRemarks('');
         fetchComplaint();
       } else {
-        toastError(res.message || 'Failed to update priority.');
+        toastError(res.message || t('adet.t.priorityFailed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to update priority.');
+      toastError(err.message || t('adet.t.priorityFailed'));
     } finally {
       setIsUpdatingPriority(false);
     }
@@ -234,15 +241,15 @@ export const AdminComplaintDetail: React.FC = () => {
         remarks: remarksText.trim(),
       });
       if (res.success) {
-        success(`Status successfully changed to ${target.replace('_', ' ')}!`);
+        success(t('adet.t.statusChanged', { status: tValue('status', target) }));
         setStatusRemarks('');
         setConfirmDialogOpen(false);
         fetchComplaint();
       } else {
-        toastError(res.message || 'Failed to update status.');
+        toastError(res.message || t('adet.t.statusFailed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to update status.');
+      toastError(err.message || t('adet.t.statusFailed'));
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -254,7 +261,7 @@ export const AdminComplaintDetail: React.FC = () => {
     e.preventDefault();
     if (!complaint) return;
     if (!assignStaff.trim()) {
-      toastError('Please enter the name of the assigned engineer or staff member.');
+      toastError(t('adet.t.staffRequired'));
       return;
     }
 
@@ -267,15 +274,15 @@ export const AdminComplaintDetail: React.FC = () => {
         remarks: assignRemarks.trim(),
       });
       if (res.success) {
-        success(`Complaint assigned to ${assignDept} (${assignStaff})!`);
+        success(t('adet.t.assigned', { dept: tValue('dept', assignDept), staff: assignStaff }));
         setAssignModalOpen(false);
         setAssignRemarks('');
         fetchComplaint();
       } else {
-        toastError(res.message || 'Failed to assign complaint.');
+        toastError(res.message || t('adet.t.assignFailed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Assignment failed.');
+      toastError(err.message || t('adet.t.assignFailed'));
     } finally {
       setIsAssigning(false);
     }
@@ -285,7 +292,7 @@ export const AdminComplaintDetail: React.FC = () => {
     e.preventDefault();
     if (!complaint) return;
     if (!inspectionStaffId) {
-      toastError('Please select a staff inspector.');
+      toastError(t('adet.t.selectInspector'));
       return;
     }
 
@@ -296,12 +303,12 @@ export const AdminComplaintDetail: React.FC = () => {
         assignmentNotes: inspectionNotes.trim() || undefined,
       });
       if (res.success) {
-        success('Field inspection assigned! Inspector and citizen have been notified.');
+        success(t('adet.t.inspAssigned'));
         setInspectionNotes('');
         fetchComplaint();
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to assign field inspection.');
+      toastError(err.message || t('adet.t.inspFailed'));
     } finally {
       setIsAssigningInspection(false);
     }
@@ -311,7 +318,7 @@ export const AdminComplaintDetail: React.FC = () => {
     e.preventDefault();
     if (!complaint) return;
     if (verificationRemarks.trim().length < 5) {
-      toastError('Official verification remarks (at least 5 characters) are required.');
+      toastError(t('adet.t.remarksRequired'));
       return;
     }
 
@@ -324,13 +331,13 @@ export const AdminComplaintDetail: React.FC = () => {
       });
       if (res.success) {
         success(
-          `Official verification recorded (${verificationDecision.replace(/_/g, ' ')}). Complaint status & priority remain unchanged.`
+          t('adet.t.verRecorded', { decision: t(`det.decision.${verificationDecision}`) })
         );
         setVerificationRemarks('');
         fetchComplaint();
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to record official verification decision.');
+      toastError(err.message || t('adet.t.verFailed'));
     } finally {
       setIsSubmittingVerification(false);
     }
@@ -340,10 +347,10 @@ export const AdminComplaintDetail: React.FC = () => {
     if (!complaint) return;
     try {
       await complaintApi.deleteEvidence(complaint.id, evidenceId);
-      success('Supporting evidence removed.');
+      success(t('adet.t.evRemoved'));
       fetchComplaint();
     } catch (err: any) {
-      toastError(err.message || 'Failed to delete evidence.');
+      toastError(err.message || t('adet.t.evDeleteFailed'));
     }
   };
 
@@ -355,9 +362,13 @@ export const AdminComplaintDetail: React.FC = () => {
     return (
       <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 max-w-2xl mx-auto">
         <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <h3 className="text-lg font-bold text-slate-800">Unable to Load Complaint Details</h3>
+        <h3 className="text-lg font-bold text-slate-800">{t('adet.err.title')}</h3>
         <p className="text-xs text-slate-500 mt-1 mb-5">
-          {loadError || 'The requested complaint record does not exist.'}
+          {loadError
+            ? loadError.startsWith('adet.')
+              ? t(loadError)
+              : loadError
+            : t('adet.err.missing')}
         </p>
         <div className="flex items-center justify-center gap-3">
           <Button
@@ -366,11 +377,11 @@ export const AdminComplaintDetail: React.FC = () => {
             onClick={fetchComplaint}
             leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
           >
-            Retry
+            {t('det.retry')}
           </Button>
           <Link to={backTarget}>
             <Button variant="outline" size="sm">
-              Back to Complaints
+              {t('adet.backComplaints')}
             </Button>
           </Link>
         </div>
@@ -399,7 +410,7 @@ export const AdminComplaintDetail: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-cyber-blue transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Complaints List</span>
+          <span>{t('adet.backList')}</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -412,7 +423,7 @@ export const AdminComplaintDetail: React.FC = () => {
                 executeStatusTransition('UNDER_REVIEW', 'Taken up for administrative review.')
               }
             >
-              Mark Under Review
+              {t('adet.act.markReview')}
             </Button>
           )}
 
@@ -426,7 +437,7 @@ export const AdminComplaintDetail: React.FC = () => {
               }}
               leftIcon={<Briefcase className="w-4 h-4 text-cyber-blue" />}
             >
-              {complaint.assignedDepartment ? 'Reassign Team' : 'Assign Department'}
+              {complaint.assignedDepartment ? t('adet.act.reassign') : t('adet.act.assignDept')}
             </Button>
           )}
 
@@ -440,7 +451,7 @@ export const AdminComplaintDetail: React.FC = () => {
               }
               leftIcon={<RefreshCw className="w-3.5 h-3.5 text-cyber-cyan" />}
             >
-              Move to In Progress
+              {t('adet.act.moveProgress')}
             </Button>
           )}
 
@@ -455,7 +466,7 @@ export const AdminComplaintDetail: React.FC = () => {
               }}
               leftIcon={<CheckCircle2 className="w-4 h-4" />}
             >
-              Mark Resolved
+              {t('adet.act.markResolved')}
             </Button>
           )}
         </div>
@@ -481,16 +492,18 @@ export const AdminComplaintDetail: React.FC = () => {
 
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-right min-w-[190px]">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Department Assigned
+              {t('adet.deptAssigned')}
             </span>
             <span className="text-xs font-bold text-slate-800 block mt-0.5">
-              {complaint.assignedDepartment || (
-                <span className="text-amber-600 font-semibold italic">Unassigned</span>
+              {complaint.assignedDepartment ? (
+                tValue('dept', complaint.assignedDepartment)
+              ) : (
+                <span className="text-amber-600 font-semibold italic">{t('adet.unassigned')}</span>
               )}
             </span>
             {complaint.assignedStaff && (
               <span className="text-[11px] text-slate-500 block">
-                Staff: {complaint.assignedStaff}
+                {t('adet.staff', { name: complaint.assignedStaff })}
               </span>
             )}
           </div>
@@ -501,21 +514,21 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex items-center justify-between border-b border-cyber-cyan/15 pb-2">
             <span className="text-xs font-bold text-cyber-deep flex items-center gap-1.5">
               <User className="w-4 h-4 text-cyber-blue" />
-              Citizen Contact Details
+              {t('adet.cit.title')}
             </span>
-            <span className="text-[11px] text-slate-500">Registered Citizen</span>
+            <span className="text-[11px] text-slate-500">{t('adet.cit.registered')}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
             <div>
-              <span className="text-slate-400 text-[10px] uppercase font-bold block">Name</span>
-              <span className="font-bold text-slate-800">{complaint.user?.name || 'Citizen'}</span>
+              <span className="text-slate-400 text-[10px] uppercase font-bold block">{t('adet.cit.name')}</span>
+              <span className="font-bold text-slate-800">{complaint.user?.name || t('adet.cit.fallback')}</span>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px] uppercase font-bold block">Mobile</span>
+              <span className="text-slate-400 text-[10px] uppercase font-bold block">{t('adet.cit.mobile')}</span>
               <span className="font-bold text-slate-800">{complaint.user?.mobile || '-'}</span>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px] uppercase font-bold block">Ward Address</span>
+              <span className="text-slate-400 text-[10px] uppercase font-bold block">{t('adet.cit.address')}</span>
               <span className="font-medium text-slate-700 truncate block">
                 {complaint.user?.address || '-'}
               </span>
@@ -528,7 +541,7 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <MapPin className="w-4 h-4 text-slate-400 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Site Location</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('adet.f.location')}</span>
               <span className="font-semibold text-slate-800">{complaint.location}</span>
             </div>
           </div>
@@ -536,7 +549,7 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <Calendar className="w-4 h-4 text-slate-400 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Submitted At</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('adet.f.submittedAt')}</span>
               <span className="font-semibold text-slate-800">
                 {new Date(complaint.submittedAt).toLocaleString(undefined, {
                   dateStyle: 'medium',
@@ -549,11 +562,11 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <Clock className="w-4 h-4 text-slate-400 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Resolution Date</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('adet.f.resolutionDate')}</span>
               <span className="font-semibold text-slate-800">
                 {complaint.resolvedAt
                   ? new Date(complaint.resolvedAt).toLocaleDateString()
-                  : 'Pending'}
+                  : t('adet.f.pending')}
               </span>
             </div>
           </div>
@@ -565,9 +578,9 @@ export const AdminComplaintDetail: React.FC = () => {
               }`}
             />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Site Photo</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('adet.f.sitePhoto')}</span>
               <span className="font-semibold text-slate-800">
-                {resolvedImageUrl ? 'Attached' : 'Not Provided'}
+                {resolvedImageUrl ? t('adet.f.attached') : t('adet.f.notProvided')}
               </span>
             </div>
           </div>
@@ -576,7 +589,7 @@ export const AdminComplaintDetail: React.FC = () => {
         {/* Problem Description */}
         <div>
           <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider mb-2">
-            Description
+            {t('adet.f.description')}
           </h3>
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
             {complaint.description}
@@ -588,7 +601,7 @@ export const AdminComplaintDetail: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">
-                Citizen Photo Evidence
+                {t('adet.photo.title')}
               </h3>
               <a
                 href={resolvedImageUrl}
@@ -596,19 +609,19 @@ export const AdminComplaintDetail: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-bold text-cyber-blue hover:underline"
               >
-                <span>Open Full Image</span>
+                <span>{t('adet.photo.open')}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
             <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-lg bg-slate-100 shadow-sm">
               {imageLoadError ? (
                 <div className="p-6 text-center text-xs text-slate-500">
-                  Attached image could not be previewed ({resolvedImageUrl}).
+                  {t('adet.photo.previewFailed', { url: resolvedImageUrl })}
                 </div>
               ) : (
                 <img
                   src={resolvedImageUrl}
-                  alt={`Evidence for ${complaint.complaintNumber}`}
+                  alt={t('adet.photo.alt', { id: complaint.complaintNumber })}
                   onError={() => setImageLoadError(true)}
                   className="w-full h-auto object-cover max-h-96"
                 />
@@ -640,7 +653,7 @@ export const AdminComplaintDetail: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <ClipboardCheck className="w-4 h-4 text-cyber-blue" />
                   <h3 className="text-sm font-extrabold text-slate-900">
-                    Request Field Inspection
+                    {t('adet.insp.title')}
                   </h3>
                 </div>
                 <VerificationStatusBadge verificationStatus={complaint.verificationStatus} size="sm" />
@@ -648,7 +661,7 @@ export const AdminComplaintDetail: React.FC = () => {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 block">
-                  Assign Field Inspector / Officer *
+                  {t('adet.insp.inspectorLabel')}
                 </label>
                 <select
                   required
@@ -657,12 +670,12 @@ export const AdminComplaintDetail: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 >
                   {staffList.length === 0 ? (
-                    <option value="">No field staff available</option>
+                    <option value="">{t('adet.insp.noStaff')}</option>
                   ) : (
                     staffList.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.role}
-                        {s.department ? ` - ${s.department}` : ''})
+                        {s.department ? ` - ${tValue('dept', s.department)}` : ''})
                       </option>
                     ))
                   )}
@@ -671,13 +684,13 @@ export const AdminComplaintDetail: React.FC = () => {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 block">
-                  Inspection Instructions (Optional)
+                  {t('adet.insp.notesLabel')}
                 </label>
                 <textarea
                   rows={2}
                   value={inspectionNotes}
                   onChange={(e) => setInspectionNotes(e.target.value)}
-                  placeholder="Specify site checks needed (e.g. measure depth, verify water pressure, interview nearby houses)..."
+                  placeholder={t('adet.insp.notesPh')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
               </div>
@@ -690,7 +703,7 @@ export const AdminComplaintDetail: React.FC = () => {
                 disabled={staffList.length === 0}
                 leftIcon={<ClipboardCheck className="w-3.5 h-3.5" />}
               >
-                Dispatch Field Inspection
+                {t('adet.insp.dispatch')}
               </Button>
             </form>
 
@@ -703,26 +716,22 @@ export const AdminComplaintDetail: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Gavel className="w-4 h-4 text-emerald-700" />
                   <h3 className="text-sm font-extrabold text-slate-900">
-                    Official Verification Decision
+                    {t('adet.ver.title')}
                   </h3>
                 </div>
                 {complaint.officialVerificationOutcome && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800">
-                    Last: {complaint.officialVerificationOutcome.replace(/_/g, ' ')}
+                    {t('adet.ver.last', {
+                      decision: t(`det.decision.${complaint.officialVerificationOutcome}`),
+                    })}
                   </span>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">Decision Outcome *</label>
+                <label className="text-xs font-bold text-slate-700 block">{t('adet.ver.outcome')}</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(
-                    [
-                      { label: 'Officially Verified', value: 'OFFICIALLY_VERIFIED' },
-                      { label: 'Re-Inspection', value: 'REINSPECTION_REQUESTED' },
-                      { label: 'Inconclusive', value: 'INCONCLUSIVE' },
-                    ] as const
-                  ).map((opt) => {
+                  {DECISION_OPTIONS.map((opt) => {
                     const active = verificationDecision === opt.value;
                     return (
                       <button
@@ -739,7 +748,7 @@ export const AdminComplaintDetail: React.FC = () => {
                             : 'bg-white text-slate-700 border-slate-200 hover:border-cyber-cyan'
                         }`}
                       >
-                        {opt.label}
+                        {t(opt.labelKey)}
                       </button>
                     );
                   })}
@@ -749,17 +758,18 @@ export const AdminComplaintDetail: React.FC = () => {
               {(complaint.inspections?.length ?? 0) > 0 && (
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 block">
-                    Link Reviewed Field Inspection (Optional)
+                    {t('adet.ver.linkLabel')}
                   </label>
                   <select
                     value={linkedInspectionId}
                     onChange={(e) => setLinkedInspectionId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                   >
-                    <option value="">Decision based on overall record</option>
+                    <option value="">{t('adet.ver.overall')}</option>
                     {complaint.inspections!.map((ins) => (
                       <option key={ins.id} value={ins.id}>
-                        {ins.staff?.name || 'Inspector'} — {ins.finding || ins.status} (
+                        {ins.staff?.name || t('adet.ver.inspectorFallback')} —{' '}
+                        {ins.finding ? t(`det.finding.${ins.finding}`) : t(`det.insp.${ins.status}`)} (
                         {new Date(ins.assignedAt).toLocaleDateString()})
                       </option>
                     ))}
@@ -769,21 +779,21 @@ export const AdminComplaintDetail: React.FC = () => {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 block">
-                  Mandatory Official Remarks *
+                  {t('adet.ver.remarksLabel')}
                 </label>
                 <textarea
                   required
                   rows={2}
                   value={verificationRemarks}
                   onChange={(e) => setVerificationRemarks(e.target.value)}
-                  placeholder="Document verified facts or reason for requesting re-inspection / marking inconclusive..."
+                  placeholder={t('adet.ver.remarksPh')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-slate-500">
-                  Note: Verification never auto-resolves complaints or alters priority.
+                  {t('adet.ver.note')}
                 </p>
                 <Button
                   type="submit"
@@ -791,7 +801,7 @@ export const AdminComplaintDetail: React.FC = () => {
                   isLoading={isSubmittingVerification}
                   leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
                 >
-                  Save Official Decision
+                  {t('adet.ver.save')}
                 </Button>
               </div>
             </form>
@@ -812,14 +822,19 @@ export const AdminComplaintDetail: React.FC = () => {
             <div className="flex items-center gap-2">
               <Flag className="w-4 h-4 text-cyber-blue" />
               <h3 className="text-sm font-extrabold text-slate-900">
-                Complaint Priority Level
+                {t('adet.prio.title')}
               </h3>
             </div>
             <PriorityBadge priority={complaint.priority} size="sm" showPriorityWord />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {PRIORITY_OPTIONS.map((opt) => {
+            {PRIORITY_OPTIONS.map((value) => {
+              const opt = {
+                value,
+                label: tValue('priority', value),
+                hint: t(`adet.prio.hint.${value}`),
+              };
               const selected = newPriority === opt.value;
               const styleMap: Record<ComplaintPriority, string> = {
                 HIGH: selected
@@ -849,13 +864,13 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
             <div className="flex-1">
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Priority Note (Optional)
+                {t('adet.prio.noteLabel')}
               </label>
               <input
                 type="text"
                 value={priorityRemarks}
                 onChange={(e) => setPriorityRemarks(e.target.value)}
-                placeholder="e.g. Escalated to High due to school traffic hazard..."
+                placeholder={t('adet.prio.notePh')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
             </div>
@@ -867,7 +882,7 @@ export const AdminComplaintDetail: React.FC = () => {
               isLoading={isUpdatingPriority}
               disabled={newPriority === complaint.priority && !priorityRemarks.trim()}
             >
-              Update Priority
+              {t('adet.prio.update')}
             </Button>
           </div>
         </form>
@@ -877,14 +892,14 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2">
             <Edit3 className="w-4 h-4 text-cyber-blue" />
             <h3 className="text-sm font-extrabold text-slate-900">
-              Update Complaint Status & Administrative Remarks
+              {t('adet.st.title')}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Target Status *
+                {t('adet.st.target')}
               </label>
               <select
                 value={newStatus}
@@ -895,8 +910,8 @@ export const AdminComplaintDetail: React.FC = () => {
                   const allowed = isValidStatusTransition(complaint.status, st.value);
                   return (
                     <option key={st.value} value={st.value} disabled={!allowed}>
-                      {st.label}
-                      {!allowed ? ' (Requires intermediate step)' : ''}
+                      {t(st.labelKey)}
+                      {!allowed ? ` ${t('adet.st.requiresStep')}` : ''}
                     </option>
                   );
                 })}
@@ -905,13 +920,13 @@ export const AdminComplaintDetail: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Official Remarks
+                {t('adet.st.remarksLabel')}
               </label>
               <input
                 type="text"
                 value={statusRemarks}
                 onChange={(e) => setStatusRemarks(e.target.value)}
-                placeholder="e.g. Site surveyed by JE, bitumen mix work completed, line tested..."
+                placeholder={t('adet.st.remarksPh')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
             </div>
@@ -931,7 +946,7 @@ export const AdminComplaintDetail: React.FC = () => {
               }}
               isLoading={isUpdatingStatus}
             >
-              Update Status
+              {t('adet.st.update')}
             </Button>
           </div>
         </div>
@@ -946,7 +961,7 @@ export const AdminComplaintDetail: React.FC = () => {
           <div className="pt-6 border-t border-slate-200">
             <div className="bg-emerald-50 rounded-2xl p-5 border border-emerald-200 space-y-2">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                Citizen Feedback & Satisfaction Rating
+                {t('adet.fb.title')}
               </span>
               <div className="flex items-center gap-1.5">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -960,7 +975,7 @@ export const AdminComplaintDetail: React.FC = () => {
                   />
                 ))}
                 <span className="text-xs font-bold text-slate-800 ml-2">
-                  {complaint.feedback.rating}/5 Stars
+                  {t('adet.fb.stars', { rating: complaint.feedback.rating })}
                 </span>
               </div>
               {complaint.feedback.comment && (
@@ -974,13 +989,13 @@ export const AdminComplaintDetail: React.FC = () => {
       {/* Confirmation Dialog for Status Change */}
       <ConfirmationDialog
         isOpen={confirmDialogOpen}
-        title={newStatus === 'RESOLVED' ? 'Mark as Resolved?' : 'Reject / Close Complaint?'}
+        title={newStatus === 'RESOLVED' ? t('adet.cd.resolveTitle') : t('adet.cd.rejectTitle')}
         message={
-          newStatus === 'RESOLVED'
-            ? 'Are you sure you want to certify this grievance as Resolved? This will notify the citizen and invite feedback.'
-            : 'Are you sure you want to reject this complaint? Please ensure official remarks clearly state the jurisdiction reason.'
+          newStatus === 'RESOLVED' ? t('adet.cd.resolveMsg') : t('adet.cd.rejectMsg')
         }
-        confirmText={newStatus === 'RESOLVED' ? 'Yes, Mark Resolved' : 'Yes, Close Grievance'}
+        confirmText={
+          newStatus === 'RESOLVED' ? t('adet.cd.resolveConfirm') : t('adet.cd.rejectConfirm')
+        }
         variant={newStatus === 'REJECTED' ? 'danger' : 'primary'}
         isLoading={isUpdatingStatus}
         onConfirm={handleStatusUpdate}
@@ -994,10 +1009,12 @@ export const AdminComplaintDetail: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-cyber-blue" />
-                <span>Assign Responsible Team</span>
+                <span>{t('adet.as.title')}</span>
               </h3>
               <button
                 type="button"
+                aria-label={t('action.close')}
+                title={t('action.close')}
                 onClick={() => setAssignModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 p-1"
               >
@@ -1008,7 +1025,7 @@ export const AdminComplaintDetail: React.FC = () => {
             <form onSubmit={handleAssignSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Department / Division *
+                  {t('adet.as.dept')}
                 </label>
                 <select
                   value={assignDept}
@@ -1021,7 +1038,7 @@ export const AdminComplaintDetail: React.FC = () => {
                 >
                   {DEPARTMENTS.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {tValue('dept', d)}
                     </option>
                   ))}
                 </select>
@@ -1029,13 +1046,13 @@ export const AdminComplaintDetail: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Responsible Staff / Engineer Name *
+                  {t('adet.as.staff')}
                 </label>
                 <input
                   type="text"
                   value={assignStaff}
                   onChange={(e) => setAssignStaff(e.target.value)}
-                  placeholder="e.g. Mahesh Jadhav (Junior Engineer)"
+                  placeholder={t('adet.as.staffPh')}
                   required
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
@@ -1043,28 +1060,28 @@ export const AdminComplaintDetail: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Dispatch Priority
+                  {t('adet.as.priority')}
                 </label>
                 <select
                   value={assignPriority}
                   onChange={(e) => setAssignPriority(e.target.value as ComplaintPriority)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 >
-                  <option value="HIGH">High Priority</option>
-                  <option value="MEDIUM">Medium Priority</option>
-                  <option value="LOW">Low Priority</option>
+                  <option value="HIGH">{t('priority.HIGH_full')}</option>
+                  <option value="MEDIUM">{t('priority.MEDIUM_full')}</option>
+                  <option value="LOW">{t('priority.LOW_full')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Work Order / Assignment Remarks
+                  {t('adet.as.remarks')}
                 </label>
                 <input
                   type="text"
                   value={assignRemarks}
                   onChange={(e) => setAssignRemarks(e.target.value)}
-                  placeholder="e.g. Priority dispatch with repair crew"
+                  placeholder={t('adet.as.remarksPh')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
               </div>
@@ -1076,10 +1093,10 @@ export const AdminComplaintDetail: React.FC = () => {
                   size="sm"
                   onClick={() => setAssignModalOpen(false)}
                 >
-                  Cancel
+                  {t('action.cancel')}
                 </Button>
                 <Button type="submit" size="sm" isLoading={isAssigning}>
-                  Confirm Assignment
+                  {t('adet.as.confirm')}
                 </Button>
               </div>
             </form>
