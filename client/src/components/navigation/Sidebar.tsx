@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard,
@@ -26,6 +26,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const isAdmin = user?.role === 'ADMIN';
   const isStaff = user?.role === 'STAFF';
@@ -57,6 +58,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   ];
 
   const navItems = isAdmin ? adminNavItems : isStaff ? staffNavItems : citizenNavItems;
+
+  // Highlight only the most specific matching item, so '/citizen/complaints/new'
+  // activates "Submit Complaint" but not "My Complaints" as well.
+  const activePath = navItems
+    .map((item) => item.path)
+    .filter((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   const handleLogout = () => {
     logout();
@@ -94,15 +102,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
             key={item.path}
             to={item.path}
             onClick={onCloseMobile}
-            className={({ isActive }) =>
+            className={() =>
               `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group ${
-                isActive
+                item.path === activePath
                   ? 'bg-gradient-to-r from-cyber-cyan via-cyber-blue to-cyber-purple text-white shadow-cyber-sm font-bold'
                   : 'text-slate-400 hover:text-white hover:bg-cyber-dark/80'
               }`
             }
           >
-            {({ isActive }) => (
+            {() => {
+              const isActive = item.path === activePath;
+              return (
               <>
                 <div className="flex items-center gap-3">
                   <span
@@ -116,7 +126,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                 </div>
                 {isActive && <ChevronRight className="w-3.5 h-3.5 opacity-80" />}
               </>
-            )}
+              );
+            }}
           </NavLink>
         ))}
       </nav>

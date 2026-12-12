@@ -44,6 +44,7 @@ export const MobileBottomNav: React.FC = () => {
         <NavLink
           key={item.path}
           to={item.path}
+          end
           className={({ isActive }) =>
             `flex flex-col items-center justify-center p-1.5 rounded-xl transition-all ${
               item.isAction

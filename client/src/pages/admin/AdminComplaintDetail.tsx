@@ -62,7 +62,18 @@ const DEFAULT_STAFF: Record<string, string> = {
   Administration: 'Rajesh Shinde (Officer)',
 };
 
-const ALLOWED_STATUSES: { label: string; value: ComplaintStatus }[] = [
+// Suggest the responsible department from the complaint category.
+const CATEGORY_TO_DEPARTMENT: Record<string, string> = {
+  'Road Issues': 'Road Maintenance',
+  'Street Light Problems': 'Street Lighting',
+  'Water Supply Issues': 'Water Supply',
+  'Drainage & Sanitation': 'Sanitation',
+  'Waste Management': 'Waste Management',
+  'Public Facilities': 'Public Facilities',
+  Other: 'Administration',
+};
+
+const ALLOWED_STATUSES:{ label: string; value: ComplaintStatus }[] = [
   { label: 'Submitted (New)', value: 'SUBMITTED' },
   { label: 'Under Review', value: 'UNDER_REVIEW' },
   { label: 'Assigned', value: 'ASSIGNED' },
@@ -172,8 +183,9 @@ export const AdminComplaintDetail: React.FC = () => {
           setAssignDept(record.assignedDepartment);
           setAssignStaff(record.assignedStaff || DEFAULT_STAFF[record.assignedDepartment] || '');
         } else {
-          setAssignDept('Road Maintenance');
-          setAssignStaff(record.assignedStaff || DEFAULT_STAFF['Road Maintenance'] || '');
+          const suggestedDept = CATEGORY_TO_DEPARTMENT[record.category] || 'Administration';
+          setAssignDept(suggestedDept);
+          setAssignStaff(record.assignedStaff || DEFAULT_STAFF[suggestedDept] || '');
         }
       } else {
         setLoadError(res.message || 'Complaint not found.');

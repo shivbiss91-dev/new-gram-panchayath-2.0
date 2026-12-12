@@ -186,7 +186,11 @@ export const CitizenComplaintDetail: React.FC = () => {
               <span className="font-semibold text-slate-800">
                 {complaint.resolvedAt
                   ? `Resolved on ${new Date(complaint.resolvedAt).toLocaleDateString()}`
-                  : 'Work In Progress'}
+                  : complaint.status === 'REJECTED'
+                  ? 'Closed (Rejected)'
+                  : complaint.status === 'IN_PROGRESS' || complaint.status === 'ASSIGNED'
+                  ? 'Work In Progress'
+                  : 'Awaiting Review'}
               </span>
             </div>
           </div>
