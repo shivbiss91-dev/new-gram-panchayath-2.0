@@ -5,6 +5,8 @@ import { Sidebar } from '../navigation/Sidebar';
 import { MobileBottomNav } from '../navigation/MobileBottomNav';
 import { Menu, Shield } from 'lucide-react';
 import { UserRole } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 
 interface DashboardLayoutProps {
   requiredRole?: UserRole;
@@ -14,6 +16,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const { t } = useLanguage();
 
   if (isLoading) {
     return (
@@ -21,7 +24,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyber-cyan to-cyber-purple animate-spin flex items-center justify-center mb-4">
           <Shield className="w-6 h-6 text-white" />
         </div>
-        <p className="text-sm font-semibold text-slate-300">Loading Gram Panchayat Portal...</p>
+        <p className="text-sm font-semibold text-slate-300">{t('app.loading')}</p>
       </div>
     );
   }
@@ -72,30 +75,31 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Mobile Top Header */}
         <header className="md:hidden bg-cyber-deep text-white px-4 h-16 flex items-center justify-between border-b border-cyber-cyan/15 flex-shrink-0">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="p-2 rounded-xl bg-cyber-dark text-slate-300 hover:text-white"
-              aria-label="Open sidebar"
+              className="p-2 rounded-xl bg-cyber-dark text-slate-300 hover:text-white flex-shrink-0"
+              aria-label={t('app.openSidebar')}
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-xs tracking-wider text-white">
-                GRAM PANCHAYAT
+            <div className="flex flex-col min-w-0">
+              <span className="font-extrabold text-xs tracking-wider text-white truncate">
+                {t('app.gramPanchayat')}
               </span>
-              <span className="text-[10px] text-cyber-cyan font-bold uppercase">
+              <span className="text-[10px] text-cyber-cyan font-bold uppercase truncate">
                 {user.role === 'ADMIN'
-                  ? 'Admin Portal'
+                  ? t('app.adminConsole')
                   : user.role === 'STAFF'
-                  ? 'Field Inspector'
-                  : 'Citizen Portal'}
+                  ? t('app.fieldInspector')
+                  : t('app.citizenPortal')}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <LanguageSwitcher compact />
             <div className="w-8 h-8 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 flex items-center justify-center text-cyber-cyan font-bold text-xs">
               {user.name.charAt(0).toUpperCase()}
             </div>

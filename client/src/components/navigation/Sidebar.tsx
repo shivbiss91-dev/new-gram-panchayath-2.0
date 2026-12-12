@@ -1,6 +1,8 @@
 import React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import {
   LayoutDashboard,
   PlusCircle,
@@ -27,34 +29,35 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const isAdmin = user?.role === 'ADMIN';
   const isStaff = user?.role === 'STAFF';
 
   const citizenNavItems = [
-    { label: 'Dashboard', path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { label: 'Submit Complaint', path: '/citizen/complaints/new', icon: <PlusCircle className="w-5 h-5" /> },
-    { label: 'My Complaints', path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
-    { label: 'GramSure Issues', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
-    { label: 'Track Complaint', path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
-    { label: 'Notifications', path: '/citizen/notifications', icon: <Bell className="w-5 h-5" /> },
-    { label: 'Profile Settings', path: '/citizen/profile', icon: <User className="w-5 h-5" /> },
+    { label: t('nav.dashboard'), path: '/citizen/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+    { label: t('nav.submitComplaint'), path: '/citizen/complaints/new', icon: <PlusCircle className="w-5 h-5" /> },
+    { label: t('nav.myComplaints'), path: '/citizen/complaints', icon: <ClipboardList className="w-5 h-5" /> },
+    { label: t('nav.gramSureIssues'), path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
+    { label: t('nav.trackComplaint'), path: '/citizen/track', icon: <Search className="w-5 h-5" /> },
+    { label: t('nav.notifications'), path: '/citizen/notifications', icon: <Bell className="w-5 h-5" /> },
+    { label: t('nav.profileSettings'), path: '/citizen/profile', icon: <User className="w-5 h-5" /> },
   ];
 
   const staffNavItems = [
-    { label: 'Field Inspections', path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
-    { label: 'Community Portal', path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
-    { label: 'Profile Settings', path: '/staff/profile', icon: <User className="w-5 h-5" /> },
+    { label: t('nav.fieldInspections'), path: '/staff/inspections', icon: <ClipboardCheck className="w-5 h-5" /> },
+    { label: t('nav.communityPortal'), path: '/citizen/community', icon: <ThumbsUp className="w-5 h-5" /> },
+    { label: t('nav.profileSettings'), path: '/staff/profile', icon: <User className="w-5 h-5" /> },
   ];
 
   const adminNavItems = [
-    { label: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { label: 'All Complaints', path: '/admin/complaints', icon: <ClipboardList className="w-5 h-5" /> },
-    { label: 'Assign Work', path: '/admin/assignments', icon: <Briefcase className="w-5 h-5" /> },
-    { label: 'Reports & Export', path: '/admin/reports', icon: <FileSpreadsheet className="w-5 h-5" /> },
-    { label: 'Analytics', path: '/admin/analytics', icon: <BarChart3 className="w-5 h-5" /> },
-    { label: 'Citizens Directory', path: '/admin/users', icon: <Users className="w-5 h-5" /> },
-    { label: 'Admin Profile', path: '/admin/profile', icon: <User className="w-5 h-5" /> },
+    { label: t('nav.dashboard'), path: '/admin/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+    { label: t('nav.allComplaints'), path: '/admin/complaints', icon: <ClipboardList className="w-5 h-5" /> },
+    { label: t('nav.assignWork'), path: '/admin/assignments', icon: <Briefcase className="w-5 h-5" /> },
+    { label: t('nav.reportsExport'), path: '/admin/reports', icon: <FileSpreadsheet className="w-5 h-5" /> },
+    { label: t('nav.analytics'), path: '/admin/analytics', icon: <BarChart3 className="w-5 h-5" /> },
+    { label: t('nav.citizensDirectory'), path: '/admin/users', icon: <Users className="w-5 h-5" /> },
+    { label: t('nav.adminProfile'), path: '/admin/profile', icon: <User className="w-5 h-5" /> },
   ];
 
   const navItems = isAdmin ? adminNavItems : isStaff ? staffNavItems : citizenNavItems;
@@ -81,10 +84,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
         </div>
         <div className="flex flex-col">
           <span className="font-bold text-sm text-white tracking-wide leading-tight">
-            GRAM PANCHAYAT
+            {t('app.gramPanchayat')}
           </span>
           <span className="text-[11px] font-semibold text-cyber-cyan">
-            {isAdmin ? 'ADMIN CONSOLE' : isStaff ? 'FIELD INSPECTOR' : 'CITIZEN PORTAL'}
+            {isAdmin ? t('app.adminConsole') : isStaff ? t('app.fieldInspector') : t('app.citizenPortal')}
           </span>
         </div>
       </div>
@@ -93,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         <div className="px-3 mb-2">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-            {isAdmin ? 'Administration' : isStaff ? 'Field Operations' : 'Services'}
+            {isAdmin ? t('nav.section.admin') : isStaff ? t('nav.section.fieldOps') : t('nav.section.services')}
           </span>
         </div>
 
@@ -134,6 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
 
       {/* User Info & Logout Footer */}
       <div className="p-3 border-t border-slate-800 bg-cyber-midnight/60">
+        <LanguageSwitcher fullWidth className="mb-2" />
         <div className="flex items-center gap-3 p-2 rounded-xl bg-cyber-dark/80 border border-slate-700/60 mb-2">
           <div className="w-9 h-9 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 flex items-center justify-center text-cyber-cyan font-bold text-xs flex-shrink-0">
             {user?.name?.charAt(0).toUpperCase() || 'U'}
@@ -150,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 border border-rose-900/30 transition-colors"
         >
           <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
+          <span>{t('nav.signOut')}</span>
         </button>
       </div>
     </aside>

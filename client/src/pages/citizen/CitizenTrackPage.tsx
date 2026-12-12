@@ -8,8 +8,10 @@ import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { Timeline } from '../../components/common/Timeline';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CitizenTrackPage: React.FC = () => {
+  const { t } = useLanguage();
   const [queryId, setQueryId] = useState('');
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,10 +36,10 @@ export const CitizenTrackPage: React.FC = () => {
           setComplaint(res.data[0]);
         }
       } else {
-        setError(`No complaint found with ID "${queryId.trim()}".`);
+        setError(t('acc.ctrack.errNoMatch', { id: queryId.trim() }));
       }
     } catch (err: any) {
-      setError(err.message || 'Unable to track complaint.');
+      setError(err.message || t('acc.ctrack.errUnable'));
     } finally {
       setIsLoading(false);
     }
@@ -47,10 +49,10 @@ export const CitizenTrackPage: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Track Complaint Progress
+          {t('acc.ctrack.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Look up any of your registered complaints by its unique Panchayat ID.
+          {t('acc.ctrack.subtitle')}
         </p>
       </div>
 
@@ -62,13 +64,13 @@ export const CitizenTrackPage: React.FC = () => {
               type="text"
               value={queryId}
               onChange={(e) => setQueryId(e.target.value)}
-              placeholder="Enter Complaint ID (e.g. GP-2026-0001)"
+              placeholder={t('acc.field.complaintIdPlaceholder')}
               required
               className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
           </div>
           <Button type="submit" size="md" isLoading={isLoading}>
-            Track Status
+            {t('acc.ctrack.submit')}
           </Button>
         </form>
       </div>
@@ -97,7 +99,7 @@ export const CitizenTrackPage: React.FC = () => {
 
             <Link to={`/citizen/complaints/${complaint.id}`}>
               <Button variant="outline" size="sm" rightIcon={<Eye className="w-3.5 h-3.5" />}>
-                Open Full Dossier
+                {t('acc.ctrack.openDossier')}
               </Button>
             </Link>
           </div>

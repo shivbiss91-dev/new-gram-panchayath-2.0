@@ -8,6 +8,7 @@ import {
   Hammer,
   HelpCircle,
 } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CategoryBadgeProps {
   category: string;
@@ -18,6 +19,7 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({
   category,
   size = 'md',
 }) => {
+  const { tValue } = useLanguage();
   const getIcon = () => {
     switch (category) {
       case 'Road Issues':
@@ -45,7 +47,7 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({
       className={`inline-flex items-center gap-1.5 font-medium rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 ${sizeClasses}`}
     >
       {getIcon()}
-      <span>{category}</span>
+      <span>{tValue('category', category)}</span>
     </span>
   );
 };
