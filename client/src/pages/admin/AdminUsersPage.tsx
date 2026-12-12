@@ -15,8 +15,10 @@ import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
 import { TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const AdminUsersPage: React.FC = () => {
+  const { lang, t } = useLanguage();
   const [users, setUsers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -61,10 +63,10 @@ export const AdminUsersPage: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Registered Citizens Directory
+          {t('amisc.users.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Directory of registered village residents participating in local governance and grievance reporting.
+          {t('amisc.users.subtitle')}
         </p>
       </div>
 
@@ -77,12 +79,12 @@ export const AdminUsersPage: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search citizens by name, email, phone number, or ward address..."
+              placeholder={t('amisc.users.searchPlaceholder')}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
           </div>
           <Button type="submit" size="sm" variant="secondary">
-            Search
+            {t('action.search')}
           </Button>
           {search && (
             <Button
@@ -94,7 +96,7 @@ export const AdminUsersPage: React.FC = () => {
                 setPage(1);
               }}
             >
-              Reset
+              {t('amisc.reset')}
             </Button>
           )}
         </form>
@@ -106,8 +108,8 @@ export const AdminUsersPage: React.FC = () => {
           <TableSkeleton rows={5} />
         ) : users.length === 0 ? (
           <EmptyState
-            title="No citizens found"
-            description="No registered citizen records matched your search query."
+            title={t('amisc.users.emptyTitle')}
+            description={t('amisc.users.emptyDesc')}
           />
         ) : (
           <>
@@ -115,12 +117,12 @@ export const AdminUsersPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-3">Citizen Name</th>
-                    <th className="py-3 px-3">Contact Details</th>
-                    <th className="py-3 px-3">Ward Address</th>
-                    <th className="py-3 px-3">Registration Date</th>
-                    <th className="py-3 px-3 text-center">Grievances Filed</th>
-                    <th className="py-3 px-3 text-right">Account Status</th>
+                    <th className="py-3 px-3">{t('amisc.users.col.name')}</th>
+                    <th className="py-3 px-3">{t('amisc.users.col.contact')}</th>
+                    <th className="py-3 px-3">{t('amisc.users.col.address')}</th>
+                    <th className="py-3 px-3">{t('amisc.users.col.registered')}</th>
+                    <th className="py-3 px-3 text-center">{t('amisc.users.col.complaints')}</th>
+                    <th className="py-3 px-3 text-right">{t('amisc.users.col.status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -133,7 +135,7 @@ export const AdminUsersPage: React.FC = () => {
                           </div>
                           <div>
                             <span className="font-bold text-slate-900 block">{u.name}</span>
-                            <span className="text-[10px] text-slate-400">Citizen Account</span>
+                            <span className="text-[10px] text-slate-400">{t('amisc.users.citizenAccount')}</span>
                           </div>
                         </div>
                       </td>
@@ -159,7 +161,7 @@ export const AdminUsersPage: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-3 text-slate-500 whitespace-nowrap">
-                        {new Date(u.createdAt).toLocaleDateString(undefined, {
+                        {new Date(u.createdAt).toLocaleDateString(`${lang}-IN`, {
                           month: 'short',
                           day: 'numeric',
                           year: 'numeric',
@@ -176,7 +178,7 @@ export const AdminUsersPage: React.FC = () => {
                       <td className="py-3.5 px-3 text-right">
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                          Active
+                          {t('amisc.users.active')}
                         </span>
                       </td>
                     </tr>

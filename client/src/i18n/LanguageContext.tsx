@@ -12,7 +12,7 @@ interface LanguageContextValue {
   /** Translate a key, e.g. t('nav.dashboard') or t('submit.charCount', { count: 5 }). */
   t: (key: string, vars?: Vars) => string;
   /** Translate a stored English value such as a category or status; falls back to the value itself. */
-  tValue: (prefix: 'status' | 'category' | 'priority', value: string) => string;
+  tValue: (prefix: 'status' | 'category' | 'priority' | 'dept', value: string) => string;
 }
 
 function readStoredLang(): LangCode {
@@ -63,7 +63,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const tValue = useCallback(
-    (prefix: 'status' | 'category' | 'priority', value: string) => {
+    (prefix: 'status' | 'category' | 'priority' | 'dept', value: string) => {
       const entry = translations[`${prefix}.${value}`];
       return entry ? entry[lang] || entry.en : value;
     },
