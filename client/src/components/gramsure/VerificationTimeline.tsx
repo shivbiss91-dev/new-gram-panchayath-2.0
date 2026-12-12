@@ -16,26 +16,28 @@ import {
   VerificationDecisionItem,
 } from '../../types';
 import { resolveComplaintImageUrl } from '../../utils/media';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface VerificationTimelineProps {
   inspections?: FieldInspectionItem[];
   decisions?: VerificationDecisionItem[];
 }
 
+// Labels are translation keys, resolved with t() at render.
 const FINDING_BADGE: Record<
   InspectionFinding,
-  { label: string; classes: string }
+  { labelKey: string; classes: string }
 > = {
   CONFIRMED: {
-    label: 'Confirmed On Site',
+    labelKey: 'det.finding.CONFIRMED',
     classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
   PARTIALLY_CONFIRMED: {
-    label: 'Partially Confirmed',
+    labelKey: 'det.finding.PARTIALLY_CONFIRMED',
     classes: 'bg-amber-50 text-amber-800 border-amber-200',
   },
   NOT_FOUND: {
-    label: 'Not Found On Site',
+    labelKey: 'det.finding.NOT_FOUND',
     classes: 'bg-rose-50 text-rose-700 border-rose-200',
   },
 };
@@ -44,6 +46,13 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
   inspections = [],
   decisions = [],
 }) => {
+  const { t } = useLanguage();
+  const decisionLabel = (decision: string) =>
+    ['OFFICIALLY_VERIFIED', 'REINSPECTION_REQUESTED', 'INCONCLUSIVE'].includes(decision)
+      ? t(`det.decision.${decision}`)
+      : decision.replace(/_/g, ' ');
+  const inspectionStatusLabel = (status: string) =>
+    ['ASSIGNED', 'SUBMITTED', 'REVIEWED'].includes(status) ? t(`det.insp.${status}`) : status;
   const hasAny = inspections.length > 0 || decisions.length > 0;
 
   return (
@@ -51,13 +60,13 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
       <div className="flex items-center gap-2">
         <ClipboardCheck className="w-4 h-4 text-cyber-blue" />
         <h4 className="text-sm font-extrabold text-slate-900">
-          Official Verification & Field Inspection History
+          {t('det.vt.title')}
         </h4>
       </div>
 
       {!hasAny ? (
         <div className="p-5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 text-center">
-          No field inspections or official administrator decisions have been recorded yet.
+          {t('det.vt.empty')}
         </div>
       ) : (
         <div className="space-y-4">
@@ -66,7 +75,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
             <div className="space-y-2.5">
               <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <Gavel className="w-3.5 h-3.5 text-cyber-blue" />
-                Official Decisions ({decisions.length})
+                {t('det.vt.decisions', { count: decisions.length })}
               </h5>
               {decisions.map((d) => {
                 const isVerified = d.decision === 'OFFICIALLY_VERIFIED';
@@ -89,7 +98,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                         ) : (
                           <ShieldAlert className="w-4 h-4 text-amber-600" />
                         )}
-                        {d.decision.replace(/_/g, ' ')}
+                        {decisionLabel(d.decision)}
                       </span>
                       <span className="text-[11px] text-slate-500">
                         {new Date(d.createdAt).toLocaleString()}
@@ -98,7 +107,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                     <p className="text-xs text-slate-700 mt-1.5 leading-relaxed">{d.remarks}</p>
                     {d.admin?.name && (
                       <p className="text-[11px] text-slate-500 mt-1.5 font-medium">
-                        Signed by: {d.admin.name}
+                        {t('det.vt.signedBy', { name: d.admin.name })}
                       </p>
                     )}
                   </div>
@@ -112,7 +121,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
             <div className="space-y-2.5">
               <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-cyber-blue" />
-                Field Inspections ({inspections.length})
+                {t('det.vt.inspections', { count: inspections.length })}
               </h5>
               {inspections.map((ins) => {
                 const photoSrc = resolveComplaintImageUrl(ins.photoUrl);
@@ -125,7 +134,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-extrabold text-slate-900">
-                          Inspector: {ins.staff?.name || 'Assigned Staff'}
+                          {t('det.vt.inspector', { name: ins.staff?.name || t('det.vt.assignedStaff') })}
                         </p>
                         {ins.staff?.department && (
                           <p className="text-[11px] text-slate-500">{ins.staff.department}</p>
@@ -133,13 +142,13 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">
-                          {ins.status}
+                          {inspectionStatusLabel(ins.status)}
                         </span>
                         {findingMeta && (
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${findingMeta.classes}`}
                           >
-                            {findingMeta.label}
+                            {t(findingMeta.labelKey)}
                           </span>
                         )}
                       </div>
@@ -147,7 +156,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
 
                     {ins.assignmentNotes && (
                       <p className="text-[11px] text-slate-600 bg-white px-2.5 py-2 rounded-lg border border-slate-200/80">
-                        <span className="font-bold text-slate-700">Instruction: </span>
+                        <span className="font-bold text-slate-700">{t('det.vt.instruction')} </span>
                         {ins.assignmentNotes}
                       </p>
                     )}
@@ -155,7 +164,7 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                     {ins.inspectionNotes && (
                       <p className="text-xs text-slate-800 bg-white px-3 py-2.5 rounded-lg border border-slate-200">
                         <span className="font-bold block text-[11px] text-cyber-blue mb-0.5">
-                          Field Finding Notes:
+                          {t('det.vt.findingNotes')}
                         </span>
                         {ins.inspectionNotes}
                       </p>
@@ -170,15 +179,15 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                       >
                         <img
                           src={photoSrc}
-                          alt="Field inspection evidence"
+                          alt={t('det.vt.photoAlt')}
                           className="w-16 h-16 rounded-lg object-cover bg-slate-100"
                         />
                         <div className="text-xs">
                           <span className="font-bold text-slate-800 flex items-center gap-1">
                             <ImageIcon className="w-3.5 h-3.5 text-cyber-blue" />
-                            Field Inspection Photo
+                            {t('det.vt.photo')}
                           </span>
-                          <span className="text-[11px] text-slate-500">Click to open full size</span>
+                          <span className="text-[11px] text-slate-500">{t('det.vt.openFull')}</span>
                         </div>
                       </a>
                     )}
@@ -186,10 +195,10 @@ export const VerificationTimeline: React.FC<VerificationTimelineProps> = ({
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3 h-3" />
-                        Assigned: {new Date(ins.assignedAt).toLocaleString()}
+                        {t('det.vt.assigned', { date: new Date(ins.assignedAt).toLocaleString() })}
                       </span>
                       {ins.inspectedAt && (
-                        <span>• Inspected: {new Date(ins.inspectedAt).toLocaleString()}</span>
+                        <span>• {t('det.vt.inspected', { date: new Date(ins.inspectedAt).toLocaleString() })}</span>
                       )}
                       {ins.latitude !== null &&
                         ins.latitude !== undefined &&

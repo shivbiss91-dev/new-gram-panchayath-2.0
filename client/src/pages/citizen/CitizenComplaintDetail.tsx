@@ -24,11 +24,13 @@ import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import { Timeline } from '../../components/common/Timeline';
 import { DetailSkeleton } from '../../components/common/SkeletonLoader';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CitizenComplaintDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
 
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,10 +53,10 @@ export const CitizenComplaintDetail: React.FC = () => {
           setComment(res.data.feedback.comment || '');
         }
       } else {
-        toastError(res.message || 'Complaint not found.');
+        toastError(res.message || t('det.err.notFound'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to retrieve complaint.');
+      toastError(err.message || t('det.err.loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -75,13 +77,13 @@ export const CitizenComplaintDetail: React.FC = () => {
         comment: comment.trim(),
       });
       if (res.success) {
-        success('Thank you! Your feedback has been recorded.');
+        success(t('det.fb.thanks'));
         fetchComplaint(); // reload feedback
       } else {
-        toastError(res.message || 'Failed to submit feedback.');
+        toastError(res.message || t('det.fb.failed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Could not submit feedback.');
+      toastError(err.message || t('det.fb.failed'));
     } finally {
       setIsSubmittingFeedback(false);
     }
@@ -95,13 +97,13 @@ export const CitizenComplaintDetail: React.FC = () => {
     return (
       <div className="p-8 text-center bg-white rounded-3xl border border-slate-200">
         <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <h3 className="text-lg font-bold text-slate-800">Complaint Not Found</h3>
+        <h3 className="text-lg font-bold text-slate-800">{t('det.nf.title')}</h3>
         <p className="text-xs text-slate-500 mt-1 mb-4">
-          This complaint record either does not exist or you do not have permission to view it.
+          {t('det.nf.body')}
         </p>
         <Link to="/citizen/complaints">
           <Button variant="outline" size="sm">
-            Back to My Complaints
+            {t('det.nf.back')}
           </Button>
         </Link>
       </div>
@@ -119,7 +121,7 @@ export const CitizenComplaintDetail: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-cyber-blue transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Complaints List</span>
+          <span>{t('det.backList')}</span>
         </Link>
       </div>
 
@@ -143,14 +145,14 @@ export const CitizenComplaintDetail: React.FC = () => {
 
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-right min-w-[160px]">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Assigned Department
+              {t('det.assignedDept')}
             </span>
             <span className="text-xs font-bold text-slate-800 block mt-0.5">
-              {complaint.assignedDepartment || 'Pending Assignment'}
+              {complaint.assignedDepartment || t('det.pendingAssignment')}
             </span>
             {complaint.assignedStaff && (
               <span className="text-[11px] text-slate-500 block">
-                Officer: {complaint.assignedStaff}
+                {t('det.officer', { name: complaint.assignedStaff })}
               </span>
             )}
           </div>
@@ -161,7 +163,7 @@ export const CitizenComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <MapPin className="w-4 h-4 text-slate-400 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Location</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('det.location')}</span>
               <span className="font-semibold text-slate-800">{complaint.location}</span>
             </div>
           </div>
@@ -169,7 +171,7 @@ export const CitizenComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <Calendar className="w-4 h-4 text-slate-400 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Submitted On</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('det.submittedOn')}</span>
               <span className="font-semibold text-slate-800">
                 {new Date(complaint.submittedAt).toLocaleString(undefined, {
                   dateStyle: 'medium',
@@ -182,15 +184,15 @@ export const CitizenComplaintDetail: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Resolution Status</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('det.resStatus')}</span>
               <span className="font-semibold text-slate-800">
                 {complaint.resolvedAt
-                  ? `Resolved on ${new Date(complaint.resolvedAt).toLocaleDateString()}`
+                  ? t('det.resolvedOn', { date: new Date(complaint.resolvedAt).toLocaleDateString() })
                   : complaint.status === 'REJECTED'
-                  ? 'Closed (Rejected)'
+                  ? t('det.closedRejected')
                   : complaint.status === 'IN_PROGRESS' || complaint.status === 'ASSIGNED'
-                  ? 'Work In Progress'
-                  : 'Awaiting Review'}
+                  ? t('det.workInProgress')
+                  : t('det.awaitingReview')}
               </span>
             </div>
           </div>
@@ -199,7 +201,7 @@ export const CitizenComplaintDetail: React.FC = () => {
         {/* Description Body */}
         <div>
           <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider mb-2">
-            Detailed Problem Description
+            {t('det.description')}
           </h3>
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
             {complaint.description}
@@ -210,12 +212,12 @@ export const CitizenComplaintDetail: React.FC = () => {
         {complaint.imageUrl && (
           <div>
             <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider mb-2">
-              Attached Photographic Evidence
+              {t('det.photoEvidence')}
             </h3>
             <div className="rounded-2xl overflow-hidden border border-slate-200 max-w-md bg-slate-100 shadow-sm">
               <img
                 src={resolveComplaintImageUrl(complaint.imageUrl) || ''}
-                alt="Complaint evidence on-ground"
+                alt={t('det.photoAlt')}
                 className="w-full h-auto object-cover max-h-96"
               />
             </div>
@@ -237,11 +239,11 @@ export const CitizenComplaintDetail: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <Sparkles className="w-5 h-5 text-cyber-blue" />
                 <h3 className="text-base font-extrabold text-slate-900">
-                  How satisfied are you with the resolution?
+                  {t('det.fb.title')}
                 </h3>
               </div>
               <p className="text-xs text-slate-600">
-                Your direct rating holds field contractors and Panchayat staff accountable. Help us improve civic service quality!
+                {t('det.fb.subtitle')}
               </p>
 
               {complaint.feedback ? (
@@ -258,7 +260,7 @@ export const CitizenComplaintDetail: React.FC = () => {
                       />
                     ))}
                     <span className="text-xs font-bold text-slate-700 ml-2">
-                      {complaint.feedback.rating} out of 5 stars
+                      {t('det.fb.outOf5', { rating: complaint.feedback.rating })}
                     </span>
                   </div>
                   {complaint.feedback.comment && (
@@ -267,7 +269,9 @@ export const CitizenComplaintDetail: React.FC = () => {
                     </p>
                   )}
                   <span className="text-[10px] text-slate-400 block pt-1">
-                    Submitted on {new Date(complaint.feedback.createdAt).toLocaleDateString()}
+                    {t('det.fb.submittedOn', {
+                      date: new Date(complaint.feedback.createdAt).toLocaleDateString(),
+                    })}
                   </span>
                 </div>
               ) : (
@@ -299,7 +303,7 @@ export const CitizenComplaintDetail: React.FC = () => {
                       );
                     })}
                     <span className="text-xs font-bold text-slate-700 ml-2">
-                      {rating} Star{rating > 1 ? 's' : ''}
+                      {t(rating > 1 ? 'det.fb.stars.many' : 'det.fb.stars.one', { count: rating })}
                     </span>
                   </div>
 
@@ -309,12 +313,12 @@ export const CitizenComplaintDetail: React.FC = () => {
                       rows={3}
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
-                      placeholder="Share your experience: Was the repair clean and timely? Any remaining concerns?"
+                      placeholder={t('det.fb.placeholder')}
                       maxLength={500}
                       className="w-full p-3.5 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                     />
                     <span className="text-[10px] text-slate-400 mt-1 block">
-                      {comment.length}/500 characters
+                      {t('det.fb.chars', { count: comment.length })}
                     </span>
                   </div>
 
@@ -324,7 +328,7 @@ export const CitizenComplaintDetail: React.FC = () => {
                     isLoading={isSubmittingFeedback}
                     rightIcon={<CheckCircle2 className="w-4 h-4" />}
                   >
-                    Submit Citizen Feedback
+                    {t('det.fb.submit')}
                   </Button>
                 </form>
               )}

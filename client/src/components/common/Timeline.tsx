@@ -2,24 +2,27 @@ import React from 'react';
 import { ComplaintStatus, ComplaintStatusHistory } from '../../types';
 import { Check, Clock, AlertCircle } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface TimelineProps {
   currentStatus: ComplaintStatus;
   history?: ComplaintStatusHistory[];
 }
 
-const STAGES: { key: ComplaintStatus; label: string }[] = [
-  { key: 'SUBMITTED', label: 'Submitted' },
-  { key: 'UNDER_REVIEW', label: 'Under Review' },
-  { key: 'ASSIGNED', label: 'Assigned' },
-  { key: 'IN_PROGRESS', label: 'In Progress' },
-  { key: 'RESOLVED', label: 'Resolved' },
+// Stage labels come from the shared `status.*` translations at render time.
+const STAGES: { key: ComplaintStatus }[] = [
+  { key: 'SUBMITTED' },
+  { key: 'UNDER_REVIEW' },
+  { key: 'ASSIGNED' },
+  { key: 'IN_PROGRESS' },
+  { key: 'RESOLVED' },
 ];
 
 export const Timeline: React.FC<TimelineProps> = ({
   currentStatus,
   history = [],
 }) => {
+  const { t, tValue } = useLanguage();
   const isRejected = currentStatus === 'REJECTED';
 
   const getStageIndex = (status: ComplaintStatus): number => {
@@ -46,16 +49,16 @@ export const Timeline: React.FC<TimelineProps> = ({
       {/* 1. Status Progress Tracker */}
       <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 sm:p-6">
         <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-6">
-          Resolution Lifecycle
+          {t('det.tl.lifecycle')}
         </h4>
 
         {isRejected ? (
           <div className="flex items-center gap-3 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
             <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600" />
             <div>
-              <p className="font-semibold text-sm">Complaint Closed / Rejected</p>
+              <p className="font-semibold text-sm">{t('det.tl.rejectedTitle')}</p>
               <p className="text-xs text-rose-600">
-                This grievance has been reviewed and closed by the administration.
+                {t('det.tl.rejectedBody')}
               </p>
             </div>
           </div>
@@ -105,11 +108,11 @@ export const Timeline: React.FC<TimelineProps> = ({
                             : 'text-slate-400'
                         }`}
                       >
-                        {stage.label}
+                        {tValue('status', stage.key)}
                       </p>
                       {isCurrent && (
                         <span className="text-[10px] text-cyber-blue font-semibold block">
-                          Current Stage
+                          {t('det.tl.current')}
                         </span>
                       )}
                     </div>
@@ -126,7 +129,7 @@ export const Timeline: React.FC<TimelineProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
           <h4 className="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
             <Clock className="w-4 h-4 text-cyber-blue" />
-            <span>Complaint History & Administrative Timeline</span>
+            <span>{t('det.tl.history')}</span>
           </h4>
 
           <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
@@ -140,7 +143,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                     <div className="flex items-center gap-2">
                       <StatusBadge status={item.status} size="sm" />
                       <span className="text-xs font-semibold text-slate-700">
-                        by {item.changedBy}
+                        {t('det.tl.by', { name: item.changedBy })}
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-400">

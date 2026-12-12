@@ -4,6 +4,7 @@ import { CheckCircle2, Eye, Home, Loader2, LogIn, Trash2, Users } from 'lucide-r
 import { Complaint, CorroborationResponseType } from '../../types';
 import { CORROBORATION_OPTIONS } from '../../utils/credibility';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CorroborationControlProps {
   complaint: Complaint;
@@ -25,6 +26,7 @@ export const CorroborationControl: React.FC<CorroborationControlProps> = ({
   onWithdraw,
 }) => {
   const { isAuthenticated, user } = useAuth();
+  const { t, tValue } = useLanguage();
   const isClosed = complaint.status === 'RESOLVED' || complaint.status === 'REJECTED';
   const isOwn = Boolean(complaint.isOwnComplaint || (user && complaint.userId === user.id));
   const isCitizen = user?.role === 'CITIZEN';
@@ -35,17 +37,16 @@ export const CorroborationControl: React.FC<CorroborationControlProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-extrabold text-slate-900">
-            Share Community Corroboration
+            {t('det.cc.title')}
           </h4>
           <p className="text-xs text-slate-500">
-            Select one response describing your connection to this civic issue. You can change or
-            withdraw it anytime while open.
+            {t('det.cc.intro')}
           </p>
         </div>
         {activeType && (
           <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-cyan-50 text-cyber-blue border border-cyan-200">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Response Recorded
+            {t('det.cc.recorded')}
           </span>
         )}
       </div>
@@ -53,43 +54,43 @@ export const CorroborationControl: React.FC<CorroborationControlProps> = ({
       {!isAuthenticated && (
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-600">
-            Log in with a verified citizen account to corroborate this complaint or upload photos.
+            {t('det.cc.loginPrompt')}
           </p>
           <Link
             to="/login"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyber-blue text-white text-xs font-bold hover:opacity-95"
           >
             <LogIn className="w-3.5 h-3.5" />
-            Sign In to Corroborate
+            {t('det.cc.signIn')}
           </Link>
         </div>
       )}
 
       {isAuthenticated && !isCitizen && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
-          Citizen corroboration is restricted to registered citizen accounts. As{' '}
-          <span className="font-bold uppercase">{user?.role}</span>, use your official inspection or
-          verification workflow instead.
+          {t('det.cc.nonCitizen.before')}{' '}
+          <span className="font-bold uppercase">{user?.role}</span>
+          {t('det.cc.nonCitizen.after')}
         </div>
       )}
 
       {isAuthenticated && isCitizen && isOwn && (
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 font-medium">
-          You submitted this complaint. Fellow neighbours and residents provide independent
-          corroboration here.
+          {t('det.cc.own')}
         </div>
       )}
 
       {isClosed && (
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 font-medium">
-          Community corroboration is closed because this complaint is already marked{' '}
-          <span className="font-bold">{complaint.status}</span>.
+          {t('det.cc.closed.before')}{' '}
+          <span className="font-bold">{tValue('status', complaint.status)}</span>
+          {t('det.cc.closed.after')}
         </div>
       )}
 
       {isAuthenticated && isCitizen && !isOwn && !isClosed && (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="group" aria-label="Corroboration choices">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="group" aria-label={t('det.cc.choicesAria')}>
             {CORROBORATION_OPTIONS.map((opt) => {
               const selected = activeType === opt.value;
               return (
@@ -112,11 +113,11 @@ export const CorroborationControl: React.FC<CorroborationControlProps> = ({
                       ) : (
                         OPTION_ICONS[opt.value]
                       )}
-                      {opt.label}
+                      {t(`det.corr.${opt.value}.label`)}
                     </span>
                     {selected && <CheckCircle2 className="w-4 h-4 text-cyber-blue flex-shrink-0" />}
                   </div>
-                  <span className="text-[11px] text-slate-500 leading-snug">{opt.description}</span>
+                  <span className="text-[11px] text-slate-500 leading-snug">{t(`det.corr.${opt.value}.desc`)}</span>
                 </button>
               );
             })}
@@ -131,7 +132,7 @@ export const CorroborationControl: React.FC<CorroborationControlProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Withdraw My Response
+                {t('det.cc.withdraw')}
               </button>
             </div>
           )}
