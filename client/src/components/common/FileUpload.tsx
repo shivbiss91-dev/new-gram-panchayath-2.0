@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { UploadCloud, X, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -20,6 +20,19 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // The preview always follows the selected file, so it stays right when the
+  // parent clears the photo or this step is shown again.
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
   const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
   const maxSizeBytes = 5 * 1024 * 1024; // 5MB
 
@@ -37,8 +50,6 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     }
 
     onFileSelect(file);
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -69,11 +80,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
   const handleRemove = () => {
     onFileSelect(null);
-    setPreviewUrl(null);
     setInternalError(null);
-    if (inputRef.current) {
-      inputRef.current.value = '';
-    }
   };
 
   const displayError = externalError || (internalError ? t(internalError) : null);
@@ -92,7 +99,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         <div className="relative border-2 border-dashed border-cyber-cyan/40 rounded-2xl p-4 bg-cyber-cyan/5 flex flex-col sm:flex-row items-center gap-4">
           <div className="w-24 h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 relative group">
             <img
-              src={previewUrl || ''}
+              src={previewUrl || undefined}
               alt={t('sub.upload.previewAlt')}
               className="w-full h-full object-cover"
             />

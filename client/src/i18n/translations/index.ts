@@ -4,6 +4,7 @@ import { publicPages } from './public';
 import { account } from './account';
 import { submit } from './submit';
 import { detail } from './detail';
+import { smart } from './smart';
 import { adminDetail } from './admin-detail';
 import { adminList } from './admin-list';
 import { adminStats } from './admin-stats';
@@ -16,6 +17,7 @@ export const translations: TranslationTable = {
   ...account,
   ...submit,
   ...detail,
+  ...smart,
   ...adminDetail,
   ...adminList,
   ...adminStats,
