@@ -73,6 +73,15 @@ export const common: TranslationTable = {
   'category.Public Facilities': { en: 'Public Facilities', hi: 'सार्वजनिक सुविधाएँ', mr: 'सार्वजनिक सुविधा', kn: 'ಸಾರ್ವಜನಿಕ ಸೌಲಭ್ಯಗಳು', ta: 'பொது வசதிகள்', te: 'ప్రజా సౌకర్యాలు', ml: 'പൊതു സൗകര്യങ്ങൾ' },
   'category.Other': { en: 'Other', hi: 'अन्य', mr: 'इतर', kn: 'ಇತರೆ', ta: 'மற்றவை', te: 'ఇతరాలు', ml: 'മറ്റുള്ളവ' },
 
+  // ---- Departments (keys match stored English values) ----
+  'dept.Road Maintenance': { en: 'Road Maintenance', hi: 'सड़क रखरखाव', mr: 'रस्ते देखभाल', kn: 'ರಸ್ತೆ ನಿರ್ವಹಣೆ', ta: 'சாலைப் பராமரிப்பு', te: 'రోడ్ల నిర్వహణ', ml: 'റോഡ് പരിപാലനം' },
+  'dept.Water Supply': { en: 'Water Supply', hi: 'जल आपूर्ति', mr: 'पाणीपुरवठा', kn: 'ನೀರು ಸರಬರಾಜು', ta: 'குடிநீர் விநியோகம்', te: 'నీటి సరఫరా', ml: 'ജലവിതരണം' },
+  'dept.Sanitation': { en: 'Sanitation', hi: 'स्वच्छता', mr: 'स्वच्छता', kn: 'ನೈರ್ಮಲ್ಯ', ta: 'சுகாதாரம்', te: 'పారిశుధ్యం', ml: 'ശുചിത്വം' },
+  'dept.Street Lighting': { en: 'Street Lighting', hi: 'स्ट्रीट लाइट', mr: 'पथदिवे', kn: 'ಬೀದಿ ದೀಪ', ta: 'தெருவிளக்கு', te: 'వీధి దీపాలు', ml: 'തെരുവുവിളക്ക്' },
+  'dept.Waste Management': { en: 'Waste Management', hi: 'कचरा प्रबंधन', mr: 'कचरा व्यवस्थापन', kn: 'ತ್ಯಾಜ್ಯ ನಿರ್ವಹಣೆ', ta: 'கழிவு மேலாண்மை', te: 'వ్యర్థాల నిర్వహణ', ml: 'മാലിന്യ സംസ്കരണം' },
+  'dept.Public Facilities': { en: 'Public Facilities', hi: 'सार्वजनिक सुविधाएँ', mr: 'सार्वजनिक सुविधा', kn: 'ಸಾರ್ವಜನಿಕ ಸೌಲಭ್ಯಗಳು', ta: 'பொது வசதிகள்', te: 'ప్రజా సౌకర్యాలు', ml: 'പൊതു സൗകര്യങ്ങൾ' },
+  'dept.Administration': { en: 'Administration', hi: 'प्रशासन', mr: 'प्रशासन', kn: 'ಆಡಳಿತ', ta: 'நிர்வாகம்', te: 'పరిపాలన', ml: 'ഭരണം' },
+
   // ---- Generic actions ----
   'action.cancel': { en: 'Cancel', hi: 'रद्द करें', mr: 'रद्द करा', kn: 'ರದ್ದುಮಾಡಿ', ta: 'ரத்து செய்', te: 'రద్దు చేయండి', ml: 'റദ്ദാക്കുക' },
   'action.confirm': { en: 'Confirm', hi: 'पुष्टि करें', mr: 'पुष्टी करा', kn: 'ದೃಢೀಕರಿಸಿ', ta: 'உறுதிப்படுத்து', te: 'నిర్ధారించండి', ml: 'സ്ഥിരീകരിക്കുക' },

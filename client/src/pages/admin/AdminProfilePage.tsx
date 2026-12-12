@@ -3,8 +3,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { User, Mail, Phone, MapPin, Lock, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/common/Button';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const AdminProfilePage: React.FC = () => {
+  const { t } = useLanguage();
   const { user, updateProfile, changePassword } = useAuth();
   const { success, error: toastError } = useToast();
 
@@ -29,9 +31,9 @@ export const AdminProfilePage: React.FC = () => {
         mobile: mobile.trim(),
         address: address.trim(),
       });
-      success('Administrative profile updated successfully!');
+      success(t('amisc.prof.updated'));
     } catch (err: any) {
-      toastError(err.message || 'Failed to update profile.');
+      toastError(err.message || t('amisc.prof.errUpdate'));
     } finally {
       setIsUpdatingProfile(false);
     }
@@ -40,27 +42,27 @@ export const AdminProfilePage: React.FC = () => {
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
-      toastError('Please enter your current password.');
+      toastError(t('amisc.pw.errCurrent'));
       return;
     }
     if (newPassword.length < 6) {
-      toastError('New password must be at least 6 characters.');
+      toastError(t('amisc.pw.errLength'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      toastError('New passwords do not match.');
+      toastError(t('amisc.pw.errMismatch'));
       return;
     }
 
     setIsChangingPassword(true);
     try {
       await changePassword({ currentPassword, newPassword });
-      success('Officer password changed successfully!');
+      success(t('amisc.pw.changed'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      toastError(err.message || 'Failed to change password.');
+      toastError(err.message || t('amisc.pw.errChange'));
     } finally {
       setIsChangingPassword(false);
     }
@@ -70,10 +72,10 @@ export const AdminProfilePage: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-8">
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Panchayat Officer Profile & Credentials
+          {t('amisc.prof.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Manage your administrative credentials and official contact details.
+          {t('amisc.prof.subtitle')}
         </p>
       </div>
 
@@ -84,8 +86,8 @@ export const AdminProfilePage: React.FC = () => {
             <User className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Officer Identification</h2>
-            <p className="text-xs text-slate-400">Gram Panchayat administrative designation</p>
+            <h2 className="text-base font-bold text-slate-900">{t('amisc.prof.idTitle')}</h2>
+            <p className="text-xs text-slate-400">{t('amisc.prof.idSub')}</p>
           </div>
         </div>
 
@@ -93,7 +95,7 @@ export const AdminProfilePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Officer Name *
+                {t('amisc.prof.name')}
               </label>
               <input
                 type="text"
@@ -106,7 +108,7 @@ export const AdminProfilePage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Official Mobile Number *
+                {t('amisc.prof.mobile')}
               </label>
               <input
                 type="tel"
@@ -121,7 +123,7 @@ export const AdminProfilePage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Official Email Address *
+              {t('amisc.prof.email')}
             </label>
             <input
               type="email"
@@ -134,7 +136,7 @@ export const AdminProfilePage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Panchayat Office Address *
+              {t('amisc.prof.address')}
             </label>
             <textarea
               rows={2}
@@ -152,7 +154,7 @@ export const AdminProfilePage: React.FC = () => {
               isLoading={isUpdatingProfile}
               leftIcon={<Save className="w-4 h-4" />}
             >
-              Save Officer Details
+              {t('amisc.prof.save')}
             </Button>
           </div>
         </form>
@@ -165,21 +167,21 @@ export const AdminProfilePage: React.FC = () => {
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Change Officer Password</h2>
-            <p className="text-xs text-slate-400">Ensure high security for administrative consoles</p>
+            <h2 className="text-base font-bold text-slate-900">{t('amisc.pw.title')}</h2>
+            <p className="text-xs text-slate-400">{t('amisc.pw.sub')}</p>
           </div>
         </div>
 
         <form onSubmit={handlePasswordSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Current Password *
+              {t('amisc.pw.current')}
             </label>
             <input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
+              placeholder={t('amisc.pw.currentPlaceholder')}
               required
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
@@ -188,13 +190,13 @@ export const AdminProfilePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                New Password *
+                {t('amisc.pw.new')}
               </label>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+                placeholder={t('acc.field.minChars')}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
@@ -202,13 +204,13 @@ export const AdminProfilePage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Confirm New Password *
+                {t('amisc.pw.confirm')}
               </label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-type new password"
+                placeholder={t('amisc.pw.confirmPlaceholder')}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
@@ -223,7 +225,7 @@ export const AdminProfilePage: React.FC = () => {
               isLoading={isChangingPassword}
               leftIcon={<ShieldCheck className="w-4 h-4" />}
             >
-              Update Admin Password
+              {t('amisc.pw.submit')}
             </Button>
           </div>
         </form>

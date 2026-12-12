@@ -30,8 +30,10 @@ import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { CardSkeleton, TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const AdminDashboard: React.FC = () => {
+  const { t, tValue } = useLanguage();
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,14 +46,14 @@ export const AdminDashboard: React.FC = () => {
       if (res.success && res.data) {
         setData(res.data);
       } else {
-        setError(res.message || 'Unable to load dashboard summary.');
+        setError(res.message || t('astat.dash.errSummary'));
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load dashboard metrics. Please try again.');
+      setError(err.message || t('astat.dash.errMetrics'));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchDashboard();
@@ -73,25 +75,25 @@ export const AdminDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyber-dark text-cyber-cyan text-xs font-bold border border-cyber-cyan/30 mb-2">
-            <span>Gram Panchayat Administration Workspace</span>
+            <span>{t('astat.dash.badge')}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Panchayat Officer Dashboard
+            {t('astat.dash.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time monitoring of civic grievances, urgency priorities, departmental assignments, and resolutions.
+            {t('astat.dash.subtitle')}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Link to="/admin/assignments">
             <Button variant="outline" size="sm" leftIcon={<Briefcase className="w-4 h-4 text-cyber-blue" />}>
-              Assign Work
+              {t('nav.assignWork')}
             </Button>
           </Link>
           <Link to="/admin/reports">
             <Button variant="primary" size="sm" leftIcon={<FileSpreadsheet className="w-4 h-4" />}>
-              Export Reports
+              {t('astat.dash.exportReports')}
             </Button>
           </Link>
         </div>
@@ -103,7 +105,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-bold text-rose-900">Could Not Load Dashboard Metrics</h3>
+              <h3 className="text-sm font-bold text-rose-900">{t('astat.dash.errTitle')}</h3>
               <p className="text-xs text-rose-700 mt-0.5">{error}</p>
             </div>
           </div>
@@ -113,7 +115,7 @@ export const AdminDashboard: React.FC = () => {
             onClick={fetchDashboard}
             leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
           >
-            Retry
+            {t('astat.retry')}
           </Button>
         </div>
       )}
@@ -126,14 +128,14 @@ export const AdminDashboard: React.FC = () => {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Complaint Status Summary (Click Any Card to Filter)
+                {t('astat.dash.statusHeading')}
               </h2>
               {data.rejected > 0 && (
                 <Link
                   to="/admin/complaints?status=REJECTED"
                   className="text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors"
                 >
-                  {data.rejected} Closed / Rejected &rarr;
+                  {t('astat.dash.closedRejected', { count: data.rejected })}
                 </Link>
               )}
             </div>
@@ -141,9 +143,9 @@ export const AdminDashboard: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Link to="/admin/complaints" className="block group focus:outline-none">
                 <StatCard
-                  title="Total Complaints"
+                  title={t('astat.dash.total')}
                   value={data.totalComplaints}
-                  subtitle="Click to view all records"
+                  subtitle={t('astat.dash.totalSub')}
                   icon={<ClipboardList className="w-5 h-5 text-cyber-blue" />}
                   gradient="cyan"
                   interactive
@@ -153,9 +155,9 @@ export const AdminDashboard: React.FC = () => {
 
               <Link to="/admin/complaints?status=PENDING" className="block group focus:outline-none">
                 <StatCard
-                  title="Pending"
+                  title={t('astat.dash.pending')}
                   value={data.pendingReview}
-                  subtitle={`${data.submitted ?? 0} submitted, ${data.underReview ?? 0} under review`}
+                  subtitle={t('astat.dash.pendingSub', { submitted: data.submitted ?? 0, review: data.underReview ?? 0 })}
                   icon={<Clock className="w-5 h-5 text-amber-500" />}
                   gradient="amber"
                   interactive
@@ -165,9 +167,9 @@ export const AdminDashboard: React.FC = () => {
 
               <Link to="/admin/complaints?status=ACTIVE" className="block group focus:outline-none">
                 <StatCard
-                  title="In Progress"
+                  title={t('astat.dash.inProgress')}
                   value={activeCount}
-                  subtitle={`${data.assigned} assigned, ${data.inProgress} work underway`}
+                  subtitle={t('astat.dash.inProgressSub', { assigned: data.assigned, working: data.inProgress })}
                   icon={<RefreshCw className="w-5 h-5 text-cyber-blue" />}
                   gradient="blue"
                   interactive
@@ -177,9 +179,9 @@ export const AdminDashboard: React.FC = () => {
 
               <Link to="/admin/complaints?status=RESOLVED" className="block group focus:outline-none">
                 <StatCard
-                  title="Resolved"
+                  title={t('astat.dash.resolved')}
                   value={data.resolved}
-                  subtitle={`${data.resolutionRate}% completion rate`}
+                  subtitle={t('astat.dash.resolvedSub', { rate: data.resolutionRate })}
                   icon={<CheckCircle2 className="w-5 h-5 text-emerald-500" />}
                   gradient="emerald"
                   trend={`${data.resolutionRate}%`}
@@ -194,7 +196,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Priority Breakdown & Combined Triage Shortcuts
+                {t('astat.dash.priorityHeading')}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
@@ -203,7 +205,7 @@ export const AdminDashboard: React.FC = () => {
                 >
                   <Users className="w-3.5 h-3.5" />
                   <span>
-                    Community Verified Pending ({communityEscalated} &bull; {totalVotes} total votes)
+                    {t('astat.dash.communityPending', { count: communityEscalated, votes: totalVotes })}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -212,7 +214,7 @@ export const AdminDashboard: React.FC = () => {
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full border border-red-200 transition-colors"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>High Priority + Pending ({highPending})</span>
+                  <span>{t('astat.dash.highPendingChip', { count: highPending })}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -225,13 +227,13 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 bg-red-50 px-2.5 py-0.5 rounded-full border border-red-200">
                       <AlertTriangle className="w-3.5 h-3.5" />
-                      High Priority
+                      {t('priority.HIGH_full')}
                     </span>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2.5 tracking-tight">
                       {highCount}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Critical safety & utility disruptions
+                      {t('astat.dash.highDesc')}
                     </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-red-600 group-hover:translate-x-1 transition-all" />
@@ -241,14 +243,14 @@ export const AdminDashboard: React.FC = () => {
                     to="/admin/complaints?priority=HIGH&status=PENDING"
                     className="font-bold text-red-700 hover:underline flex items-center gap-1"
                   >
-                    <span>{highPending} High Priority + Pending</span>
+                    <span>{t('astat.dash.highPendingLink', { count: highPending })}</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                   <Link
                     to="/admin/complaints?priority=HIGH&status=ACTIVE"
                     className="text-slate-500 hover:text-slate-800 font-semibold"
                   >
-                    Filter Active
+                    {t('astat.dash.filterActive')}
                   </Link>
                 </div>
               </div>
@@ -259,13 +261,13 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300">
                       <Minus className="w-3.5 h-3.5" />
-                      Medium Priority
+                      {t('priority.MEDIUM_full')}
                     </span>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2.5 tracking-tight">
                       {mediumCount}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Standard civic repair & maintenance requests
+                      {t('astat.dash.mediumDesc')}
                     </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition-all" />
@@ -275,14 +277,14 @@ export const AdminDashboard: React.FC = () => {
                     to="/admin/complaints?priority=MEDIUM&status=PENDING"
                     className="font-bold text-amber-700 hover:underline flex items-center gap-1"
                   >
-                    <span>{mediumPending} Medium + Pending</span>
+                    <span>{t('astat.dash.mediumPendingLink', { count: mediumPending })}</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                   <Link
                     to="/admin/complaints?priority=MEDIUM&status=ACTIVE"
                     className="text-slate-500 hover:text-slate-800 font-semibold"
                   >
-                    Filter Active
+                    {t('astat.dash.filterActive')}
                   </Link>
                 </div>
               </div>
@@ -293,13 +295,13 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                       <ArrowDown className="w-3.5 h-3.5" />
-                      Low Priority
+                      {t('priority.LOW_full')}
                     </span>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2.5 tracking-tight">
                       {lowCount}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Routine upkeep & minor improvement works
+                      {t('astat.dash.lowDesc')}
                     </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
@@ -309,14 +311,14 @@ export const AdminDashboard: React.FC = () => {
                     to="/admin/complaints?priority=LOW&status=PENDING"
                     className="font-bold text-emerald-700 hover:underline flex items-center gap-1"
                   >
-                    <span>{lowPending} Low + Pending</span>
+                    <span>{t('astat.dash.lowPendingLink', { count: lowPending })}</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                   <Link
                     to="/admin/complaints?priority=LOW&status=ACTIVE"
                     className="text-slate-500 hover:text-slate-800 font-semibold"
                   >
-                    Filter Active
+                    {t('astat.dash.filterActive')}
                   </Link>
                 </div>
               </div>
@@ -327,10 +329,10 @@ export const AdminDashboard: React.FC = () => {
               <div className="space-y-2.5 pt-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    GramSure Corroboration &amp; Field Verification Queue
+                    {t('astat.dash.gsHeading')}
                   </h2>
                   <span className="text-[11px] font-semibold text-slate-500">
-                    {data.totalEvidenceCount ?? 0} supporting citizen evidence submissions attached
+                    {t('astat.dash.evidenceCount', { count: data.totalEvidenceCount ?? 0 })}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -340,7 +342,7 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <div>
                       <span className="text-[11px] font-bold text-emerald-800 block">
-                        Officially Verified
+                        {t('det.vs.OFFICIALLY_VERIFIED.label')}
                       </span>
                       <span className="text-2xl font-extrabold text-emerald-950">
                         {data.verificationCounts.OFFICIALLY_VERIFIED}
@@ -355,7 +357,7 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <div>
                       <span className="text-[11px] font-bold text-amber-800 block">
-                        Needs Field Verification
+                        {t('det.vs.FIELD_VERIFICATION_REQUIRED.label')}
                       </span>
                       <span className="text-2xl font-extrabold text-amber-950">
                         {data.verificationCounts.FIELD_VERIFICATION_REQUIRED}
@@ -370,7 +372,7 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <div>
                       <span className="text-[11px] font-bold text-cyber-blue block">
-                        Community Corroborated
+                        {t('det.vs.COMMUNITY_CORROBORATED.label')}
                       </span>
                       <span className="text-2xl font-extrabold text-slate-900">
                         {data.verificationCounts.COMMUNITY_CORROBORATED}
@@ -385,11 +387,11 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <div>
                       <span className="text-[11px] font-bold text-slate-700 block">
-                        Inspections ({data.submittedFindingsCount ?? 0} Findings Ready)
+                        {t('astat.dash.inspections', { count: data.submittedFindingsCount ?? 0 })}
                       </span>
                       <span className="text-2xl font-extrabold text-slate-900">
                         {data.pendingInspectionsCount ?? 0}{' '}
-                        <span className="text-xs font-semibold text-slate-500">open</span>
+                        <span className="text-xs font-semibold text-slate-500">{t('astat.dash.open')}</span>
                       </span>
                     </div>
                     <FileCheck2 className="w-6 h-6 text-cyber-blue" />
@@ -413,9 +415,9 @@ export const AdminDashboard: React.FC = () => {
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-sm font-bold text-slate-800 block">Urgent Triage Queue</span>
+                <span className="text-sm font-bold text-slate-800 block">{t('astat.dash.urgentTitle')}</span>
                 <span className="text-xs text-slate-400 block mt-0.5">
-                  {data ? `${highPending} High Priority + Pending to review` : 'Loading urgent queue...'}
+                  {data ? t('astat.dash.urgentSub', { count: highPending }) : t('astat.dash.urgentLoading')}
                 </span>
               </div>
             </div>
@@ -431,9 +433,9 @@ export const AdminDashboard: React.FC = () => {
                 <Briefcase className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-sm font-bold text-slate-800 block">Department Dispatch</span>
+                <span className="text-sm font-bold text-slate-800 block">{t('astat.dash.dispatchTitle')}</span>
                 <span className="text-xs text-slate-400 block mt-0.5">
-                  Assign road, electrical & water crew
+                  {t('astat.dash.dispatchSub')}
                 </span>
               </div>
             </div>
@@ -449,9 +451,9 @@ export const AdminDashboard: React.FC = () => {
                 <BarChart3 className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-sm font-bold text-slate-800 block">Analytics & Charts</span>
+                <span className="text-sm font-bold text-slate-800 block">{t('astat.dash.analyticsTitle')}</span>
                 <span className="text-xs text-slate-400 block mt-0.5">
-                  Category, priority & monthly trends
+                  {t('astat.dash.analyticsSub')}
                 </span>
               </div>
             </div>
@@ -464,14 +466,14 @@ export const AdminDashboard: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Recent Complaints Queue</h2>
-            <p className="text-xs text-slate-500">Latest issues submitted by village residents</p>
+            <h2 className="text-base font-bold text-slate-900">{t('astat.dash.recentTitle')}</h2>
+            <p className="text-xs text-slate-500">{t('astat.dash.recentSub')}</p>
           </div>
           <Link
             to="/admin/complaints"
             className="text-xs font-bold text-cyber-blue hover:underline flex items-center gap-1"
           >
-            <span>View All ({data?.totalComplaints || 0})</span>
+            <span>{t('astat.dash.viewAll', { count: data?.totalComplaints || 0 })}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -480,27 +482,27 @@ export const AdminDashboard: React.FC = () => {
           <TableSkeleton rows={5} />
         ) : error ? (
           <div className="py-6 text-center text-xs text-rose-700 bg-rose-50/70 rounded-2xl border border-rose-200">
-            Recent complaints queue could not be loaded. Use Retry above to try again.
+            {t('astat.dash.recentError')}
           </div>
         ) : !data || data.recentComplaints.length === 0 ? (
           <EmptyState
-            title="No complaints logged yet"
-            description="New citizen grievances submitted through the portal will appear here automatically."
+            title={t('astat.dash.emptyTitle')}
+            description={t('astat.dash.emptyDesc')}
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-3">Complaint ID</th>
-                  <th className="py-3 px-3">Priority</th>
-                  <th className="py-3 px-3">Votes</th>
-                  <th className="py-3 px-3">Category</th>
-                  <th className="py-3 px-3">Issue Title</th>
-                  <th className="py-3 px-3">Citizen Contact</th>
-                  <th className="py-3 px-3">Department</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right">Action</th>
+                  <th className="py-3 px-3">{t('astat.col.complaintId')}</th>
+                  <th className="py-3 px-3">{t('astat.col.priority')}</th>
+                  <th className="py-3 px-3">{t('astat.col.votes')}</th>
+                  <th className="py-3 px-3">{t('astat.col.category')}</th>
+                  <th className="py-3 px-3">{t('astat.col.issueTitle')}</th>
+                  <th className="py-3 px-3">{t('astat.col.citizenContact')}</th>
+                  <th className="py-3 px-3">{t('astat.col.department')}</th>
+                  <th className="py-3 px-3">{t('astat.col.status')}</th>
+                  <th className="py-3 px-3 text-right">{t('astat.col.action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -526,7 +528,7 @@ export const AdminDashboard: React.FC = () => {
                         <span className="truncate">{c.title}</span>
                         {c.imageUrl && (
                           <span
-                            title="Photo evidence attached"
+                            title={t('astat.dash.photoAttached')}
                             className="text-cyber-blue flex-shrink-0"
                           >
                             <ImageIcon className="w-3.5 h-3.5" />
@@ -539,7 +541,7 @@ export const AdminDashboard: React.FC = () => {
                       <span className="text-[10px] text-slate-400">{c.user?.mobile}</span>
                     </td>
                     <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">
-                      {c.assignedDepartment || <span className="text-amber-500 italic">Unassigned</span>}
+                      {c.assignedDepartment ? tValue('dept', c.assignedDepartment) : <span className="text-amber-500 italic">{t('astat.dash.unassigned')}</span>}
                     </td>
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <StatusBadge status={c.status} size="sm" />
@@ -551,7 +553,7 @@ export const AdminDashboard: React.FC = () => {
                       >
                         <Button variant="outline" size="sm" className="text-[11px] py-1 px-2.5">
                           <Eye className="w-3.5 h-3.5 mr-1" />
-                          Manage
+                          {t('astat.dash.manage')}
                         </Button>
                       </Link>
                     </td>

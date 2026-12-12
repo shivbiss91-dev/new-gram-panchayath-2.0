@@ -16,6 +16,7 @@ import {
 import { Button } from '../../components/common/Button';
 import { StatCard } from '../../components/common/StatCard';
 import { CardSkeleton } from '../../components/common/SkeletonLoader';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const CATEGORIES = [
   'Road Issues',
@@ -27,7 +28,18 @@ const CATEGORIES = [
   'Other',
 ];
 
+/** Report timeframe filter values (sent to the API) and their label keys. */
+const DATE_RANGES = [
+  { value: '7d', labelKey: 'astat.range.7d' },
+  { value: '30d', labelKey: 'astat.range.30d' },
+  { value: '90d', labelKey: 'astat.range.3m' },
+  { value: '1y', labelKey: 'astat.range.1y' },
+];
+
+const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'];
+
 export const AdminReportsPage: React.FC = () => {
+  const { t, tValue } = useLanguage();
   const { success, error: toastError } = useToast();
 
   const [category, setCategory] = useState('ALL');
@@ -57,14 +69,14 @@ export const AdminReportsPage: React.FC = () => {
       if (res.success && res.data) {
         setMetrics(res.data);
       } else {
-        setError(res.message || 'Unable to generate reports.');
+        setError(res.message || t('astat.rep.errGenerate'));
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to generate governance report.');
+      setError(err.message || t('astat.rep.errGovernance'));
     } finally {
       setIsLoading(false);
     }
-  }, [category, priority, dateRange]);
+  }, [category, priority, dateRange, t]);
 
   useEffect(() => {
     fetchReports();
@@ -74,9 +86,9 @@ export const AdminReportsPage: React.FC = () => {
     setIsExporting(true);
     try {
       await adminApi.exportCsv({ category, priority, dateRange });
-      success('Audited CSV report downloaded.');
+      success(t('astat.rep.exportSuccess'));
     } catch (err: any) {
-      toastError(err.message || 'Failed to export CSV report.');
+      toastError(err.message || t('astat.rep.exportFail'));
     } finally {
       setIsExporting(false);
     }
@@ -90,10 +102,10 @@ export const AdminReportsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Governance Reports & Export
+            {t('astat.rep.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Performance audits, priority mix, SLA resolution durations, and official CSV export.
+            {t('astat.rep.subtitle')}
           </p>
         </div>
 
@@ -106,7 +118,7 @@ export const AdminReportsPage: React.FC = () => {
           leftIcon={<Download className="w-4 h-4" />}
           className="shadow-cyber-sm"
         >
-          Export Audited CSV Report
+          {t('astat.rep.exportBtn')}
         </Button>
       </div>
 
@@ -116,17 +128,17 @@ export const AdminReportsPage: React.FC = () => {
           <Filter className="w-4 h-4 text-cyber-blue flex-shrink-0" />
           <div className="flex-1">
             <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
-              Category
+              {t('astat.rep.category')}
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             >
-              <option value="ALL">All Civic Categories</option>
+              <option value="ALL">{t('astat.rep.allCivicCategories')}</option>
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {tValue('category', c)}
                 </option>
               ))}
             </select>
@@ -137,17 +149,19 @@ export const AdminReportsPage: React.FC = () => {
           <Flag className="w-4 h-4 text-cyber-blue flex-shrink-0" />
           <div className="flex-1">
             <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
-              Priority
+              {t('astat.rep.priority')}
             </label>
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             >
-              <option value="ALL">All Priorities</option>
-              <option value="HIGH">High Priority</option>
-              <option value="MEDIUM">Medium Priority</option>
-              <option value="LOW">Low Priority</option>
+              <option value="ALL">{t('astat.rep.allPriorities')}</option>
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {t(`priority.${p}_full`)}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -156,18 +170,19 @@ export const AdminReportsPage: React.FC = () => {
           <Calendar className="w-4 h-4 text-cyber-blue flex-shrink-0" />
           <div className="flex-1">
             <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
-              Reporting Timeframe
+              {t('astat.rep.timeframe')}
             </label>
             <select
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             >
-              <option value="ALL">All Time</option>
-              <option value="7d">Last 7 Days</option>
-              <option value="30d">Last 30 Days</option>
-              <option value="90d">Last 3 Months</option>
-              <option value="1y">Last 1 Year</option>
+              <option value="ALL">{t('astat.rep.allTime')}</option>
+              {DATE_RANGES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {t(r.labelKey)}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -181,8 +196,8 @@ export const AdminReportsPage: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-bold text-rose-900">Failed to Load Report Summary</h3>
-              <p className="text-xs text-rose-700 mt-0.5">{error || 'Unable to compute report.'}</p>
+              <h3 className="text-sm font-bold text-rose-900">{t('astat.rep.errTitle')}</h3>
+              <p className="text-xs text-rose-700 mt-0.5">{error || t('astat.rep.errCompute')}</p>
             </div>
           </div>
           <Button
@@ -191,40 +206,44 @@ export const AdminReportsPage: React.FC = () => {
             onClick={fetchReports}
             leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
           >
-            Retry
+            {t('astat.retry')}
           </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Total Complaints Analyzed"
+            title={t('astat.rep.kpiTotal')}
             value={metrics.total}
             subtitle={
               metrics.priorityCounts
-                ? `${metrics.priorityCounts.HIGH} High, ${metrics.priorityCounts.MEDIUM} Med, ${metrics.priorityCounts.LOW} Low`
-                : 'Within selected filter scope'
+                ? t('astat.rep.kpiTotalSplit', {
+                    high: metrics.priorityCounts.HIGH,
+                    medium: metrics.priorityCounts.MEDIUM,
+                    low: metrics.priorityCounts.LOW,
+                  })
+                : t('astat.rep.kpiTotalScope')
             }
             icon={<FileSpreadsheet className="w-5 h-5 text-cyber-blue" />}
             gradient="cyan"
           />
           <StatCard
-            title="Resolution Success Rate"
+            title={t('astat.rep.kpiRate')}
             value={`${metrics.resolutionRate}%`}
-            subtitle={`${metrics.resolved} of ${metrics.total} solved`}
+            subtitle={t('astat.rep.kpiRateSub', { resolved: metrics.resolved, total: metrics.total })}
             icon={<Percent className="w-5 h-5 text-emerald-500" />}
             gradient="emerald"
           />
           <StatCard
-            title="Average Resolution Time"
-            value={`${metrics.avgResolutionDays} Days`}
-            subtitle="From submission to completion"
+            title={t('astat.rep.kpiAvg')}
+            value={t('astat.rep.days', { days: metrics.avgResolutionDays })}
+            subtitle={t('astat.rep.kpiAvgSub')}
             icon={<Timer className="w-5 h-5 text-purple-600" />}
             gradient="purple"
           />
           <StatCard
-            title="Pending & In-Progress"
+            title={t('astat.rep.kpiPending')}
             value={metrics.pending + activeWorkCount}
-            subtitle={`${metrics.pending} pending, ${activeWorkCount} active`}
+            subtitle={t('astat.rep.kpiPendingSub', { pending: metrics.pending, active: activeWorkCount })}
             icon={<Clock className="w-5 h-5 text-amber-500" />}
             gradient="amber"
           />
@@ -235,39 +254,46 @@ export const AdminReportsPage: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-card space-y-4">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
           <FileSpreadsheet className="w-5 h-5 text-cyber-blue" />
-          <span>Performance Overview & Audit Summary</span>
+          <span>{t('astat.rep.overviewTitle')}</span>
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-slate-600">
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
             <span className="font-bold text-slate-800 block text-sm">
-              Grievance Lifecycle Efficiency
+              {t('astat.rep.lifecycleTitle')}
             </span>
             <p className="leading-relaxed">
-              Based on active records, the Gram Panchayat achieves an average resolution duration of{' '}
-              <strong>{metrics?.avgResolutionDays || 0} days</strong> across the selected civic grievance scope.
+              {t('astat.rep.lifecycleText')}{' '}
+              <strong>{t('astat.rep.lifecycleDays', { days: metrics?.avgResolutionDays || 0 })}</strong>
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
             <span className="font-bold text-slate-800 block text-sm">
-              Data Integrity & Official CSV Export
+              {t('astat.rep.integrityTitle')}
             </span>
             <p className="leading-relaxed">
-              Exporting the report generates a standard UTF-8 CSV containing Complaint IDs, Priority levels, civic categories, exact ward landmarks, citizen contacts, assigned staff, and submission/completion timestamps.
+              {t('astat.rep.integrityText')}
             </p>
           </div>
         </div>
 
         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            Category: <strong>{category === 'ALL' ? 'All Categories' : category}</strong>
+            {t('astat.rep.footCategory')}{' '}
+            <strong>{category === 'ALL' ? t('astat.rep.allCategories') : tValue('category', category)}</strong>
           </span>
           <span>
-            Priority: <strong>{priority === 'ALL' ? 'All Priorities' : priority}</strong>
+            {t('astat.rep.footPriority')}{' '}
+            <strong>{priority === 'ALL' ? t('astat.rep.allPriorities') : tValue('priority', priority)}</strong>
           </span>
           <span>
-            Time Scope: <strong>{dateRange === 'ALL' ? 'Complete Records' : dateRange}</strong>
+            {t('astat.rep.footScope')}{' '}
+            <strong>
+              {dateRange === 'ALL'
+                ? t('astat.rep.completeRecords')
+                : t(DATE_RANGES.find((r) => r.value === dateRange)?.labelKey ?? dateRange)}
+            </strong>
           </span>
         </div>
       </div>

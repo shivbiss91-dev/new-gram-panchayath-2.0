@@ -14,6 +14,7 @@ import { PriorityBadge, normalizePriority } from '../../components/common/Priori
 import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const DEPARTMENTS = [
   'Road Maintenance',
@@ -36,6 +37,7 @@ const DEFAULT_STAFF: Record<string, string> = {
 };
 
 export const AdminAssignmentsPage: React.FC = () => {
+  const { t, tValue } = useLanguage();
   const { success, error: toastError } = useToast();
 
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -63,14 +65,14 @@ export const AdminAssignmentsPage: React.FC = () => {
       if (res.success && res.data) {
         setComplaints(res.data);
       } else {
-        setError(res.message || 'Unable to load complaints queue.');
+        setError(res.message || t('alist.a.loadUnable'));
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load complaints queue.');
+      setError(err.message || t('alist.a.loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [priorityFilter, statusFilter]);
+  }, [priorityFilter, statusFilter, t]);
 
   useEffect(() => {
     fetchQueue();
@@ -93,11 +95,11 @@ export const AdminAssignmentsPage: React.FC = () => {
   const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedComplaint) {
-      toastError('Please select a complaint from the table first.');
+      toastError(t('alist.a.selectFirst'));
       return;
     }
     if (!staff.trim()) {
-      toastError('Please specify the staff / engineer name.');
+      toastError(t('alist.a.staffRequired'));
       return;
     }
 
@@ -110,15 +112,20 @@ export const AdminAssignmentsPage: React.FC = () => {
         remarks: remarks.trim(),
       });
       if (res.success) {
-        success(`Complaint ${selectedComplaint.complaintNumber} assigned to ${dept}!`);
+        success(
+          t('alist.a.assigned', {
+            id: selectedComplaint.complaintNumber,
+            dept: tValue('dept', dept),
+          })
+        );
         setSelectedComplaint(null);
         setRemarks('');
         fetchQueue();
       } else {
-        toastError(res.message || 'Failed to assign.');
+        toastError(res.message || t('alist.a.assignFailed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Assignment failed.');
+      toastError(err.message || t('alist.a.assignmentFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -129,10 +136,10 @@ export const AdminAssignmentsPage: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Departmental Work Assignment
+          {t('alist.a.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Prioritize and route complaints to field maintenance crews, electrical technicians, and sanitation squads.
+          {t('alist.a.subtitle')}
         </p>
       </div>
 
@@ -141,35 +148,35 @@ export const AdminAssignmentsPage: React.FC = () => {
         <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Complaints Queue</h2>
-              <p className="text-xs text-slate-400">Click any row to select for assignment</p>
+              <h2 className="text-sm font-bold text-slate-900">{t('alist.a.queueTitle')}</h2>
+              <p className="text-xs text-slate-400">{t('alist.a.queueHint')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
-                aria-label="Filter queue priority"
+                aria-label={t('alist.a.ariaPriority')}
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               >
-                <option value="ALL">All Priorities</option>
-                <option value="HIGH">High Priority</option>
-                <option value="MEDIUM">Medium Priority</option>
-                <option value="LOW">Low Priority</option>
+                <option value="ALL">{t('alist.allPriorities')}</option>
+                <option value="HIGH">{t('priority.HIGH_full')}</option>
+                <option value="MEDIUM">{t('priority.MEDIUM_full')}</option>
+                <option value="LOW">{t('priority.LOW_full')}</option>
               </select>
 
               <select
-                aria-label="Filter queue status"
+                aria-label={t('alist.a.ariaStatus')}
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               >
-                <option value="PENDING">Pending Triage</option>
-                <option value="ACTIVE">In Progress / Assigned</option>
-                <option value="ALL">All Active & Recent</option>
+                <option value="PENDING">{t('alist.a.st.PENDING')}</option>
+                <option value="ACTIVE">{t('alist.a.st.ACTIVE')}</option>
+                <option value="ALL">{t('alist.a.st.ALL')}</option>
               </select>
 
               <span className="text-xs font-semibold text-cyber-blue bg-cyan-50 px-2.5 py-1 rounded-full border border-cyan-100">
-                {complaints.length} Records
+                {t('alist.a.records', { count: complaints.length })}
               </span>
             </div>
           </div>
@@ -188,14 +195,14 @@ export const AdminAssignmentsPage: React.FC = () => {
                 onClick={fetchQueue}
                 leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
               >
-                Retry
+                {t('alist.retry')}
               </Button>
             </div>
           ) : complaints.length === 0 ? (
             <EmptyState
-              title="No complaints match queue filter"
-              description="Try switching priority or queue filter above to inspect other complaints."
-              actionText="Show All"
+              title={t('alist.a.emptyTitle')}
+              description={t('alist.a.emptyDesc')}
+              actionText={t('alist.a.showAll')}
               onAction={() => {
                 setPriorityFilter('ALL');
                 setStatusFilter('ALL');
@@ -231,9 +238,9 @@ export const AdminAssignmentsPage: React.FC = () => {
                       <span>{c.location}</span>
                       <span>
                         {c.assignedDepartment ? (
-                          <span className="text-slate-600 font-semibold">{c.assignedDepartment}</span>
+                          <span className="text-slate-600 font-semibold">{tValue('dept', c.assignedDepartment)}</span>
                         ) : (
-                          <span className="text-amber-500 font-semibold italic">Unassigned</span>
+                          <span className="text-amber-500 font-semibold italic">{t('alist.unassigned')}</span>
                         )}
                       </span>
                     </div>
@@ -248,7 +255,7 @@ export const AdminAssignmentsPage: React.FC = () => {
         <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-card space-y-6">
           <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
             <Briefcase className="w-5 h-5 text-cyber-blue" />
-            <h2 className="text-base font-bold text-slate-900">Assignment Controls</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('alist.a.controlsTitle')}</h2>
           </div>
 
           {selectedComplaint ? (
@@ -256,7 +263,7 @@ export const AdminAssignmentsPage: React.FC = () => {
               <div className="p-4 rounded-2xl bg-cyan-50/60 border border-cyber-cyan/30 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase font-bold text-slate-400">
-                    Target Grievance
+                    {t('alist.a.target')}
                   </span>
                   <PriorityBadge priority={selectedComplaint.priority} size="sm" />
                 </div>
@@ -271,7 +278,7 @@ export const AdminAssignmentsPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Responsible Department *
+                  {t('alist.a.deptLabel')}
                 </label>
                 <select
                   value={dept}
@@ -280,7 +287,7 @@ export const AdminAssignmentsPage: React.FC = () => {
                 >
                   {DEPARTMENTS.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {tValue('dept', d)}
                     </option>
                   ))}
                 </select>
@@ -288,13 +295,13 @@ export const AdminAssignmentsPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Assigned Staff / Engineer Name *
+                  {t('alist.a.staffLabel')}
                 </label>
                 <input
                   type="text"
                   value={staff}
                   onChange={(e) => setStaff(e.target.value)}
-                  placeholder="e.g. Mahesh Jadhav (JE)"
+                  placeholder={t('alist.a.staffPlaceholder', { name: 'Mahesh Jadhav (JE)' })}
                   required
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
@@ -302,28 +309,28 @@ export const AdminAssignmentsPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Dispatch Priority
+                  {t('alist.a.dispatchPriority')}
                 </label>
                 <select
                   value={dispatchPriority}
                   onChange={(e) => setDispatchPriority(e.target.value as ComplaintPriority)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 >
-                  <option value="HIGH">High Priority</option>
-                  <option value="MEDIUM">Medium Priority</option>
-                  <option value="LOW">Low Priority</option>
+                  <option value="HIGH">{t('priority.HIGH_full')}</option>
+                  <option value="MEDIUM">{t('priority.MEDIUM_full')}</option>
+                  <option value="LOW">{t('priority.LOW_full')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Internal Remarks / Work Order Notes
+                  {t('alist.a.remarksLabel')}
                 </label>
                 <textarea
                   rows={3}
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="Add inspection directions, machinery instructions, or priority notes..."
+                  placeholder={t('alist.a.remarksPlaceholder')}
                   className="w-full p-3 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
               </div>
@@ -335,14 +342,14 @@ export const AdminAssignmentsPage: React.FC = () => {
                 isLoading={isSubmitting}
                 rightIcon={<UserCheck className="w-4 h-4" />}
               >
-                Dispatch Work Order
+                {t('alist.a.dispatchBtn')}
               </Button>
             </form>
           ) : (
             <div className="py-16 text-center text-slate-400 space-y-3">
               <Briefcase className="w-12 h-12 text-slate-300 mx-auto" />
               <p className="text-xs max-w-xs mx-auto">
-                Select any complaint from the left table to dispatch it to the responsible department.
+                {t('alist.a.emptyPanel')}
               </p>
             </div>
           )}
