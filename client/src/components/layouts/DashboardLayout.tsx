@@ -3,7 +3,6 @@ import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from '../navigation/Sidebar';
 import { MobileBottomNav } from '../navigation/MobileBottomNav';
-import { DemoModeNotice } from '../common/DemoModeNotice';
 import { Menu, Shield } from 'lucide-react';
 import { UserRole } from '../../types';
 
@@ -106,7 +105,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
         {/* Scrollable View Area */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
           <div className="max-w-7xl mx-auto">
-            <DemoModeNotice />
             <Outlet />
           </div>
         </main>

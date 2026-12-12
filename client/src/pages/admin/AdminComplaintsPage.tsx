@@ -609,7 +609,13 @@ export const AdminComplaintsPage: React.FC = () => {
                     <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-3 font-mono font-bold text-cyber-blue whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span>{c.complaintNumber}</span>
+                          <Link
+                            to={`/admin/complaints/${c.id}`}
+                            state={{ from: `${location.pathname}${location.search}` }}
+                            className="hover:underline"
+                          >
+                            {c.complaintNumber}
+                          </Link>
                           {c.imageUrl && (
                             <span
                               title="Photo Attached"
