@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { Complaint, CorroborationResponseType, Pagination as PaginationType } from '../../types';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import { CORROBORATION_OPTIONS, VERIFICATION_STATUS_META } from '../../utils/credibility';
+import { useLanguage } from '../../i18n/LanguageContext';
 import {
   Search,
   ThumbsUp,
@@ -42,17 +43,19 @@ const CATEGORIES = [
   'Other',
 ];
 
+// Labels are translation keys, resolved with t() at render.
 const STATUS_FILTERS = [
-  { label: 'Open Issues', value: 'OPEN' },
-  { label: 'Pending Review', value: 'PENDING' },
-  { label: 'In Progress / Assigned', value: 'ACTIVE' },
-  { label: 'Resolved', value: 'RESOLVED' },
-  { label: 'All Non-Rejected', value: 'ALL' },
+  { labelKey: 'det.ci.status.OPEN', value: 'OPEN' },
+  { labelKey: 'det.ci.status.PENDING', value: 'PENDING' },
+  { labelKey: 'det.ci.status.ACTIVE', value: 'ACTIVE' },
+  { labelKey: 'status.RESOLVED', value: 'RESOLVED' },
+  { labelKey: 'det.ci.status.ALL', value: 'ALL' },
 ];
 
 export const CommunityIssuesPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const { success, error: toastError } = useToast();
+  const { t, tValue } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -116,10 +119,10 @@ export const CommunityIssuesPage: React.FC = () => {
         setComplaints(res.data);
         if (res.pagination) setPagination(res.pagination);
       } else {
-        setError(res.message || 'Unable to load community issues.');
+        setError(res.message || t('det.ci.loadFailed'));
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load community complaints.');
+      setError(err.message || t('det.ci.loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -145,7 +148,7 @@ export const CommunityIssuesPage: React.FC = () => {
       return;
     }
     if (user.role !== 'CITIZEN') {
-      toastError('Only registered citizens can submit community corroboration responses.');
+      toastError(t('det.ci.citizensOnly'));
       return;
     }
 
@@ -153,7 +156,7 @@ export const CommunityIssuesPage: React.FC = () => {
     try {
       const res = await complaintApi.corroborate(c.id, responseType);
       if (res.success && res.data) {
-        success(res.message || 'Community corroboration updated.');
+        success(res.message || t('det.cd.corrUpdated'));
         setPickerOpenId(null);
         setComplaints((prev) =>
           prev.map((item) =>
@@ -172,7 +175,7 @@ export const CommunityIssuesPage: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to submit corroboration.');
+      toastError(err.message || t('det.cd.corrFailed'));
     } finally {
       setVotingId(null);
     }
@@ -183,7 +186,7 @@ export const CommunityIssuesPage: React.FC = () => {
     try {
       const res = await complaintApi.withdrawCorroboration(c.id);
       if (res.success && res.data) {
-        success(res.message || 'Corroboration withdrawn.');
+        success(res.message || t('det.cd.withdrawn'));
         setPickerOpenId(null);
         setComplaints((prev) =>
           prev.map((item) =>
@@ -202,7 +205,7 @@ export const CommunityIssuesPage: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to withdraw corroboration.');
+      toastError(err.message || t('det.cd.withdrawFailed'));
     } finally {
       setVotingId(null);
     }
@@ -222,13 +225,16 @@ export const CommunityIssuesPage: React.FC = () => {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyber-cyan/15 text-cyber-cyan text-xs font-bold border border-cyber-cyan/30">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>GramSure Community Verification Board</span>
+            <span>{t('det.ci.badge')}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Corroborate &amp; Review Village Grievances
+            {t('det.ci.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Help Gram Panchayat understand ground impact by choosing <strong>I Face This Too</strong>, <strong>I Have Seen This Issue</strong>, or <strong>I Live Nearby</strong>, or attaching site photos. Low-count issues stay visible and are never dismissed automatically.
+            {t('det.ci.intro.before')} <strong>{t('det.corr.I_FACE_THIS_TOO.label')}</strong>,{' '}
+            <strong>{t('det.corr.I_HAVE_SEEN_THIS_ISSUE.label')}</strong>, {t('det.ci.intro.or')}{' '}
+            <strong>{t('det.corr.I_LIVE_NEARBY.label')}</strong>
+            {t('det.ci.intro.after')}
           </p>
         </div>
 
@@ -237,7 +243,7 @@ export const CommunityIssuesPage: React.FC = () => {
           className="flex-shrink-0"
         >
           <Button size="md" variant="primary" leftIcon={<PlusCircle className="w-4 h-4" />}>
-            Report New Issue
+            {t('det.ci.reportNew')}
           </Button>
         </Link>
       </div>
@@ -251,13 +257,13 @@ export const CommunityIssuesPage: React.FC = () => {
               type="text"
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Search issues by location, landmark, title, or GP-2026 ID..."
+              placeholder={t('det.ci.searchPh')}
               className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
             {searchDraft && (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={t('det.ci.clearSearch')}
                 onClick={() => {
                   setSearchDraft('');
                   if (appliedSearch) updateUrlParams({ search: undefined });
@@ -270,7 +276,7 @@ export const CommunityIssuesPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" variant="secondary">
-              Search
+              {t('action.search')}
             </Button>
             {hasFilters && (
               <Button
@@ -280,7 +286,7 @@ export const CommunityIssuesPage: React.FC = () => {
                 onClick={handleResetFilters}
                 leftIcon={<X className="w-3.5 h-3.5" />}
               >
-                Reset
+                {t('det.ci.reset')}
               </Button>
             )}
           </div>
@@ -288,74 +294,76 @@ export const CommunityIssuesPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <select
-            aria-label="Filter by Category"
+            aria-label={t('det.ci.filterCategory')}
             value={selectedCategory}
             onChange={(e) => updateUrlParams({ category: e.target.value })}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
           >
-            <option value="ALL">All Categories</option>
+            <option value="ALL">{t('det.ci.allCategories')}</option>
             {CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {tValue('category', cat)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Filter by Status"
+            aria-label={t('det.ci.filterStatus')}
             value={selectedStatus}
             onChange={(e) => updateUrlParams({ status: e.target.value })}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
           >
             {STATUS_FILTERS.map((st) => (
               <option key={st.value} value={st.value}>
-                {st.label}
+                {t(st.labelKey)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Filter by GramSure Verification"
+            aria-label={t('det.ci.filterVerification')}
             value={selectedVerificationStatus}
             onChange={(e) => updateUrlParams({ verificationStatus: e.target.value })}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
           >
-            <option value="ALL">All Verification Stages</option>
-            <option value="AWAITING_COMMUNITY_INPUT">Awaiting Community Input</option>
-            <option value="COMMUNITY_CORROBORATED">Community Corroborated</option>
-            <option value="FIELD_VERIFICATION_REQUIRED">Field Verification Required</option>
-            <option value="OFFICIALLY_VERIFIED">Officially Verified</option>
+            <option value="ALL">{t('det.ci.allStages')}</option>
+            <option value="AWAITING_COMMUNITY_INPUT">{t('det.vs.AWAITING_COMMUNITY_INPUT.label')}</option>
+            <option value="COMMUNITY_CORROBORATED">{t('det.vs.COMMUNITY_CORROBORATED.label')}</option>
+            <option value="FIELD_VERIFICATION_REQUIRED">{t('det.vs.FIELD_VERIFICATION_REQUIRED.label')}</option>
+            <option value="OFFICIALLY_VERIFIED">{t('det.vs.OFFICIALLY_VERIFIED.label')}</option>
           </select>
 
           <select
-            aria-label="Sort community complaints"
+            aria-label={t('det.ci.sortAria')}
             value={sortBy}
             onChange={(e) => updateUrlParams({ sortBy: e.target.value })}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
           >
-            <option value="votes">Sort: Most Corroborated</option>
-            <option value="newest">Sort: Newest Submitted</option>
+            <option value="votes">{t('det.ci.sortVotes')}</option>
+            <option value="newest">{t('det.ci.sortNewest')}</option>
           </select>
         </div>
 
         {/* GramSure Verification Labels Legend */}
         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-          <span className="font-bold text-slate-700">GramSure Stages:</span>
+          <span className="font-bold text-slate-700">{t('det.ci.stages')}</span>
           {Object.entries(VERIFICATION_STATUS_META).map(([key, meta]) => (
             <span
               key={key}
-              title={meta.description}
+              title={t(`det.vs.${key}.desc`)}
               className={`px-2 py-0.5 rounded-full border font-semibold ${meta.bg} ${meta.text} ${meta.border}`}
             >
-              {meta.label}
+              {t(`det.vs.${key}.label`)}
             </span>
           ))}
         </div>
 
         <div className="text-xs font-bold text-slate-500 pt-1">
           {isLoading
-            ? 'Loading village complaints...'
-            : `${pagination.total} community complaint${pagination.total === 1 ? '' : 's'} shown`}
+            ? t('det.ci.loading')
+            : t(pagination.total === 1 ? 'det.ci.count.one' : 'det.ci.count.many', {
+                count: pagination.total,
+              })}
         </div>
       </div>
 
@@ -367,19 +375,19 @@ export const CommunityIssuesPage: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-bold text-rose-900">Unable to Load Community Board</h3>
+              <h3 className="text-sm font-bold text-rose-900">{t('det.ci.errTitle')}</h3>
               <p className="text-xs text-rose-700 mt-0.5">{error}</p>
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={fetchCommunity} leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
-            Retry
+            {t('det.retry')}
           </Button>
         </div>
       ) : complaints.length === 0 ? (
         <EmptyState
-          title="No matching community issues"
-          description="Try clearing filters or search keywords to browse all reported village grievances."
-          actionText={hasFilters ? 'Reset Filters' : undefined}
+          title={t('det.ci.emptyTitle')}
+          description={t('det.ci.emptyDesc')}
+          actionText={hasFilters ? t('det.ci.resetFilters') : undefined}
           onAction={hasFilters ? handleResetFilters : undefined}
         />
       ) : (
@@ -408,7 +416,7 @@ export const CommunityIssuesPage: React.FC = () => {
                         />
                         <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 text-[10px] font-bold bg-slate-900/75 text-white px-2 py-0.5 rounded-full">
                           <ImageIcon className="w-3 h-3" />
-                          Photo Proof
+                          {t('det.ci.photoProof')}
                         </span>
                       </Link>
                     )}
@@ -445,32 +453,34 @@ export const CommunityIssuesPage: React.FC = () => {
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                           <span>
-                            Reported {new Date(c.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {t('det.ci.reported', {
+                              date: new Date(c.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+                            })}
                           </span>
                         </div>
                       </div>
 
                       {/* Structured GramSure Mini Breakdown */}
                       <div className="grid grid-cols-4 gap-1.5 pt-1 text-center">
-                        <div className="px-1.5 py-1 rounded-lg bg-cyan-50/70 border border-cyan-100" title="I Face This Too">
+                        <div className="px-1.5 py-1 rounded-lg bg-cyan-50/70 border border-cyan-100" title={t('det.corr.I_FACE_THIS_TOO.label')}>
                           <Users className="w-3 h-3 text-cyber-blue mx-auto" />
                           <span className="text-[11px] font-extrabold text-slate-800 block">
                             {summary?.counts.I_FACE_THIS_TOO ?? voteCount}
                           </span>
                         </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-indigo-50/70 border border-indigo-100" title="I Have Seen This Issue">
+                        <div className="px-1.5 py-1 rounded-lg bg-indigo-50/70 border border-indigo-100" title={t('det.corr.I_HAVE_SEEN_THIS_ISSUE.label')}>
                           <Eye className="w-3 h-3 text-indigo-600 mx-auto" />
                           <span className="text-[11px] font-extrabold text-slate-800 block">
                             {summary?.counts.I_HAVE_SEEN_THIS_ISSUE ?? 0}
                           </span>
                         </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-emerald-50/70 border border-emerald-100" title="I Live Nearby">
+                        <div className="px-1.5 py-1 rounded-lg bg-emerald-50/70 border border-emerald-100" title={t('det.corr.I_LIVE_NEARBY.label')}>
                           <Home className="w-3 h-3 text-emerald-600 mx-auto" />
                           <span className="text-[11px] font-extrabold text-slate-800 block">
                             {summary?.counts.I_LIVE_NEARBY ?? 0}
                           </span>
                         </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-amber-50/70 border border-amber-100" title="Supporting Evidence">
+                        <div className="px-1.5 py-1 rounded-lg bg-amber-50/70 border border-amber-100" title={t('det.gs.evidence')}>
                           <FileCheck2 className="w-3 h-3 text-amber-700 mx-auto" />
                           <span className="text-[11px] font-extrabold text-slate-800 block">
                             {summary?.supportingEvidenceCount ?? 0}
@@ -496,7 +506,7 @@ export const CommunityIssuesPage: React.FC = () => {
                             to={detailPath}
                             className="inline-flex items-center gap-1 text-[11px] font-extrabold text-cyber-blue hover:underline"
                           >
-                            <span>Evidence &amp; Details</span>
+                            <span>{t('det.ci.details')}</span>
                             <ArrowRight className="w-3 h-3" />
                           </Link>
                         </div>
@@ -509,31 +519,35 @@ export const CommunityIssuesPage: React.FC = () => {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <span className="text-xs font-extrabold text-slate-900 block">
-                          {voteCount} {voteCount === 1 ? 'Corroboration' : 'Corroborations'}
+                          {t(voteCount === 1 ? 'det.ci.corrCount.one' : 'det.ci.corrCount.many', { count: voteCount })}
                         </span>
                         <span className="text-[10px] text-slate-500">
                           {c.userResponseType
-                            ? `You selected: ${CORROBORATION_OPTIONS.find((o) => o.value === c.userResponseType)?.label || 'Confirmed'}`
-                            : 'Select experience or view evidence'}
+                            ? t('det.ci.youSelected', {
+                                label: CORROBORATION_OPTIONS.some((o) => o.value === c.userResponseType)
+                                  ? t(`det.corr.${c.userResponseType}.label`)
+                                  : t('det.ci.confirmed'),
+                              })
+                            : t('det.ci.selectPrompt')}
                         </span>
                       </div>
 
                       {user?.role === 'ADMIN' ? (
                         <Link to={`/admin/complaints/${c.id}`}>
                           <Button size="sm" variant="outline">
-                            Admin Review
+                            {t('det.ci.adminReview')}
                           </Button>
                         </Link>
                       ) : c.isOwnComplaint ? (
                         <span className="text-[11px] font-bold text-slate-500 bg-slate-200/70 px-3 py-1.5 rounded-xl">
-                          Your Report
+                          {t('det.ci.yourReport')}
                         </span>
                       ) : isClosed ? (
                         <Link
                           to={`${isInsideCitizenPortal ? '/citizen/track' : '/track'}?id=${c.complaintNumber}`}
                           className="text-[11px] font-bold text-slate-500 hover:text-cyber-blue"
                         >
-                          Closed • Track
+                          {t('det.ci.closedTrack')}
                         </Link>
                       ) : (
                         <Button
@@ -546,14 +560,14 @@ export const CommunityIssuesPage: React.FC = () => {
                               return;
                             }
                             if (user.role !== 'CITIZEN') {
-                              toastError('Only registered citizens can submit community corroboration responses.');
+                              toastError(t('det.ci.citizensOnly'));
                               return;
                             }
                             setPickerOpenId(pickerOpen ? null : c.id);
                           }}
                           leftIcon={<ThumbsUp className="w-3.5 h-3.5" />}
                         >
-                          {c.userResponseType ? 'Change Response' : 'Corroborate'}
+                          {c.userResponseType ? t('det.ci.changeResponse') : t('det.ci.corroborate')}
                         </Button>
                       )}
                     </div>
@@ -575,7 +589,7 @@ export const CommunityIssuesPage: React.FC = () => {
                                     : 'bg-white text-slate-700 border-slate-200 hover:border-cyber-cyan'
                                 }`}
                               >
-                                {opt.label}
+                                {t(`det.corr.${opt.value}.label`)}
                               </button>
                             );
                           })}
@@ -587,7 +601,7 @@ export const CommunityIssuesPage: React.FC = () => {
                             onClick={() => handleWithdraw(c)}
                             className="w-full text-center text-[11px] font-semibold text-rose-600 hover:underline py-1"
                           >
-                            Withdraw My Response
+                            {t('det.cc.withdraw')}
                           </button>
                         )}
                       </div>

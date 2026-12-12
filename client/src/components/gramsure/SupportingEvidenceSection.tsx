@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveComplaintImageUrl } from '../../utils/media';
 import { FileUpload } from '../common/FileUpload';
 import { Button } from '../common/Button';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface SupportingEvidenceSectionProps {
   complaintStatus: string;
@@ -39,6 +40,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
   onDeleteEvidence,
 }) => {
   const { isAuthenticated, user } = useAuth();
+  const { t } = useLanguage();
   const isClosed = complaintStatus === 'RESOLVED' || complaintStatus === 'REJECTED';
 
   const [formOpen, setFormOpen] = useState(false);
@@ -55,7 +57,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
 
   const handleCaptureGps = () => {
     if (!navigator.geolocation) {
-      setFormError('GPS location is not supported in this browser.');
+      setFormError(t('det.ev.err.gpsUnsupported'));
       return;
     }
     setLocating(true);
@@ -67,7 +69,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
         setLocating(false);
       },
       () => {
-        setFormError('Unable to read GPS location. You may enter coordinates manually or skip GPS.');
+        setFormError(t('det.ev.err.gpsFailed'));
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 8000 }
@@ -80,11 +82,11 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
     setFormError(null);
 
     if (explanation.trim().length < 10) {
-      setFormError('Please enter at least 10 characters explaining what you observed.');
+      setFormError(t('det.ev.err.minChars'));
       return;
     }
     if (!observedAt) {
-      setFormError('Please select when you observed the issue.');
+      setFormError(t('det.ev.err.observedAt'));
       return;
     }
 
@@ -111,7 +113,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
       setObservedAt(getDefaultObservedAt());
       setFormOpen(false);
     } catch (err: any) {
-      setFormError(err.message || 'Could not submit supporting evidence.');
+      setFormError(err.message || t('det.ev.err.submit'));
     } finally {
       setSubmitting(false);
     }
@@ -133,10 +135,10 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
         <div>
           <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
             <Camera className="w-4 h-4 text-cyber-blue" />
-            Supporting Citizen Evidence ({evidence.length})
+            {t('det.ev.title', { count: evidence.length })}
           </h4>
           <p className="text-xs text-slate-500 mt-0.5">
-            Privacy-safe community photos, observation timestamps, and nearby landmark notes.
+            {t('det.ev.subtitle')}
           </p>
         </div>
 
@@ -148,7 +150,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
             onClick={() => setFormOpen((v) => !v)}
             leftIcon={formOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           >
-            {formOpen ? 'Cancel' : 'Add Evidence'}
+            {formOpen ? t('action.cancel') : t('det.ev.add')}
           </Button>
         )}
       </div>
@@ -160,7 +162,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
           className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
         >
           <div className="text-xs font-bold text-slate-800">
-            Submit Additional Field Observation
+            {t('det.ev.formTitle')}
           </div>
 
           {formError && (
@@ -171,14 +173,14 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Optional Photo Evidence (JPG, PNG, WEBP up to 5 MB)
+              {t('det.ev.photoLabel')}
             </label>
             <FileUpload selectedFile={selectedFile} onFileSelect={setSelectedFile} />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              What did you observe? *
+              {t('det.ev.observeLabel')}
             </label>
             <textarea
               required
@@ -186,7 +188,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
               maxLength={600}
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
-              placeholder="Describe specific site conditions, safety hazards, timing, or exact problem extent..."
+              placeholder={t('det.ev.observePh')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
           </div>
@@ -194,7 +196,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Observed Date & Time *
+                {t('det.ev.observedAtLabel')}
               </label>
               <input
                 type="datetime-local"
@@ -207,14 +209,14 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Nearby Landmark (Optional)
+                {t('det.ev.landmarkLabel')}
               </label>
               <input
                 type="text"
                 maxLength={160}
                 value={landmark}
                 onChange={(e) => setLandmark(e.target.value)}
-                placeholder="e.g., Opposite ZP School Gate, Ward 4"
+                placeholder={t('det.ev.landmarkPh')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
               />
             </div>
@@ -223,7 +225,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-700">
-                GPS Coordinates (Optional)
+                {t('det.ev.gpsLabel')}
               </label>
               <button
                 type="button"
@@ -232,7 +234,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-cyber-blue hover:border-cyber-cyan"
               >
                 {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-                Use Current GPS
+                {t('det.ev.useGps')}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -241,7 +243,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                 step="any"
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
-                placeholder="Latitude (e.g. 18.5204)"
+                placeholder={t('det.ev.latPh')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
               <input
@@ -249,7 +251,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                 step="any"
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value)}
-                placeholder="Longitude (e.g. 73.8567)"
+                placeholder={t('det.ev.lngPh')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
             </div>
@@ -257,10 +259,10 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t('action.cancel')}
             </Button>
             <Button type="submit" size="sm" isLoading={submitting}>
-              Submit Evidence
+              {t('det.ev.submit')}
             </Button>
           </div>
         </form>
@@ -269,7 +271,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
       {/* Evidence Gallery / List */}
       {evidence.length === 0 ? (
         <div className="p-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-xs text-slate-500">
-          No additional supporting citizen evidence has been attached yet.
+          {t('det.ev.empty')}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -294,11 +296,11 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                   >
                     <img
                       src={imgSrc}
-                      alt={ev.landmark || 'Supporting citizen observation'}
+                      alt={ev.landmark || t('det.ev.imgAlt')}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-semibold inline-flex items-center gap-1">
-                      <ImageIcon className="w-3 h-3" /> Open Full
+                      <ImageIcon className="w-3 h-3" /> {t('det.ev.openFull')}
                     </span>
                   </a>
                 ) : null}
@@ -308,7 +310,7 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                     <div className="flex items-start justify-between gap-2">
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-800">
                         <UserCheck className="w-3.5 h-3.5 text-cyber-blue" />
-                        {ev.user?.name || 'Verified Citizen'}
+                        {ev.user?.name || t('det.ev.verifiedCitizen')}
                       </span>
                       {canDelete && (
                         <button
@@ -316,8 +318,8 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                           onClick={() => handleDelete(ev.id)}
                           disabled={deletingId === ev.id}
                           className="text-rose-600 hover:text-rose-700 p-1 rounded hover:bg-rose-50"
-                          title="Delete supporting evidence"
-                          aria-label="Delete supporting evidence"
+                          title={t('det.ev.delete')}
+                          aria-label={t('det.ev.delete')}
                         >
                           {deletingId === ev.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -334,12 +336,12 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                   <div className="pt-2 border-t border-slate-200/80 space-y-1 text-[11px] text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <Calendar className="w-3 h-3 text-slate-400" />
-                      <span>Observed: {new Date(ev.observedAt).toLocaleString()}</span>
+                      <span>{t('det.ev.observed', { date: new Date(ev.observedAt).toLocaleString() })}</span>
                     </div>
                     {ev.landmark && (
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-3 h-3 text-slate-400" />
-                        <span>Landmark: {ev.landmark}</span>
+                        <span>{t('det.ev.landmark', { landmark: ev.landmark })}</span>
                       </div>
                     )}
                     {ev.latitude !== null &&
@@ -353,7 +355,10 @@ export const SupportingEvidenceSection: React.FC<SupportingEvidenceSectionProps>
                           className="inline-flex items-center gap-1 text-cyber-blue font-semibold hover:underline"
                         >
                           <ExternalLink className="w-3 h-3" />
-                          View GPS ({ev.latitude.toFixed(4)}, {ev.longitude.toFixed(4)})
+                          {t('det.ev.viewGps', {
+                            lat: ev.latitude.toFixed(4),
+                            lng: ev.longitude.toFixed(4),
+                          })}
                         </a>
                       )}
                   </div>

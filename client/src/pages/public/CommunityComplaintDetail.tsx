@@ -25,6 +25,7 @@ import { GramSureSummaryCard } from '../../components/gramsure/GramSureSummaryCa
 import { CorroborationControl } from '../../components/gramsure/CorroborationControl';
 import { SupportingEvidenceSection } from '../../components/gramsure/SupportingEvidenceSection';
 import { VerificationTimeline } from '../../components/gramsure/VerificationTimeline';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CommunityComplaintDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -32,6 +33,7 @@ export const CommunityComplaintDetail: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
 
   const isInsideCitizenPortal = location.pathname.startsWith('/citizen');
   const backUrl = isInsideCitizenPortal ? '/citizen/community' : '/community';
@@ -50,10 +52,10 @@ export const CommunityComplaintDetail: React.FC = () => {
       if (res.success && res.data) {
         setComplaint(res.data);
       } else {
-        setError(res.message || 'Unable to load complaint details.');
+        setError(res.message || t('det.cd.loadFailed'));
       }
     } catch (err: any) {
-      setError(err.message || 'Complaint record could not be loaded.');
+      setError(err.message || t('det.cd.loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +75,7 @@ export const CommunityComplaintDetail: React.FC = () => {
     try {
       const res = await complaintApi.corroborate(complaint.id, responseType);
       if (res.success && res.data) {
-        success(res.message || 'Corroboration updated.');
+        success(res.message || t('det.cd.corrUpdated'));
         setComplaint((prev) =>
           prev
             ? {
@@ -89,7 +91,7 @@ export const CommunityComplaintDetail: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to record corroboration.');
+      toastError(err.message || t('det.cd.corrFailed'));
     } finally {
       setIsSubmittingCorr(false);
     }
@@ -101,7 +103,7 @@ export const CommunityComplaintDetail: React.FC = () => {
     try {
       const res = await complaintApi.withdrawCorroboration(complaint.id);
       if (res.success && res.data) {
-        success(res.message || 'Corroboration withdrawn.');
+        success(res.message || t('det.cd.withdrawn'));
         setComplaint((prev) =>
           prev
             ? {
@@ -117,7 +119,7 @@ export const CommunityComplaintDetail: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toastError(err.message || 'Failed to withdraw corroboration.');
+      toastError(err.message || t('det.cd.withdrawFailed'));
     } finally {
       setIsSubmittingCorr(false);
     }
@@ -127,7 +129,7 @@ export const CommunityComplaintDetail: React.FC = () => {
     if (!complaint) return;
     const res = await complaintApi.submitEvidence(complaint.id, formData);
     if (res.success && res.data) {
-      success('Supporting evidence uploaded and linked to GramSure.');
+      success(t('det.cd.evUploaded'));
       await loadDetail();
     }
   };
@@ -136,10 +138,10 @@ export const CommunityComplaintDetail: React.FC = () => {
     if (!complaint) return;
     try {
       await complaintApi.deleteEvidence(complaint.id, evidenceId);
-      success('Supporting evidence removed.');
+      success(t('det.cd.evRemoved'));
       await loadDetail();
     } catch (err: any) {
-      toastError(err.message || 'Failed to delete evidence.');
+      toastError(err.message || t('det.cd.evDeleteFailed'));
     }
   };
 
@@ -155,13 +157,13 @@ export const CommunityComplaintDetail: React.FC = () => {
     return (
       <div className={isInsideCitizenPortal ? 'space-y-4' : 'max-w-4xl mx-auto px-4 py-12 space-y-4'}>
         <Link to={backUrl} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-cyber-blue">
-          <ArrowLeft className="w-4 h-4" /> Back to Community Board
+          <ArrowLeft className="w-4 h-4" /> {t('det.cd.backBoard')}
         </Link>
         <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-3">
-          <h2 className="text-base font-extrabold">Could not load GramSure complaint details</h2>
-          <p className="text-xs">{error || 'Complaint not found.'}</p>
+          <h2 className="text-base font-extrabold">{t('det.cd.errTitle')}</h2>
+          <p className="text-xs">{error || t('det.err.notFound')}</p>
           <Button size="sm" variant="outline" onClick={loadDetail} leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
-            Retry
+            {t('det.retry')}
           </Button>
         </div>
       </div>
@@ -184,7 +186,7 @@ export const CommunityComplaintDetail: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-cyber-blue"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Community Verification Board
+          {t('det.cd.backBoardFull')}
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -192,12 +194,12 @@ export const CommunityComplaintDetail: React.FC = () => {
             to={`${isInsideCitizenPortal ? '/citizen/track' : '/track'}?id=${complaint.complaintNumber}`}
             className="text-xs font-bold text-cyber-blue hover:underline px-3 py-1.5 rounded-xl bg-cyan-50 border border-cyan-100"
           >
-            Track Status ({complaint.complaintNumber})
+            {t('det.cd.track', { id: complaint.complaintNumber })}
           </Link>
           {user?.role === 'ADMIN' && (
             <Link to={`/admin/complaints/${complaint.id}`}>
               <Button size="sm" variant="primary" leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                Open Admin Verification
+                {t('det.cd.openAdmin')}
               </Button>
             </Link>
           )}
@@ -229,7 +231,7 @@ export const CommunityComplaintDetail: React.FC = () => {
           <div className="flex items-start gap-2">
             <MapPin className="w-4 h-4 text-cyber-blue flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800 block">Ward / Location</span>
+              <span className="font-bold text-slate-800 block">{t('det.cd.wardLocation')}</span>
               <span>{complaint.location}</span>
               {hasGps && (
                 <a
@@ -238,7 +240,7 @@ export const CommunityComplaintDetail: React.FC = () => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-cyber-blue font-semibold hover:underline mt-0.5"
                 >
-                  Open in Maps <ExternalLink className="w-3 h-3" />
+                  {t('det.cd.openMaps')} <ExternalLink className="w-3 h-3" />
                 </a>
               )}
             </div>
@@ -247,7 +249,7 @@ export const CommunityComplaintDetail: React.FC = () => {
           <div className="flex items-start gap-2">
             <Calendar className="w-4 h-4 text-cyber-blue flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800 block">Submitted On</span>
+              <span className="font-bold text-slate-800 block">{t('det.submittedOn')}</span>
               <span>{new Date(complaint.submittedAt).toLocaleString()}</span>
             </div>
           </div>
@@ -255,8 +257,8 @@ export const CommunityComplaintDetail: React.FC = () => {
           <div className="flex items-start gap-2">
             <User className="w-4 h-4 text-cyber-blue flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800 block">Reported By (Privacy-Safe)</span>
-              <span>{complaint.user?.name || 'Registered Village Citizen'}</span>
+              <span className="font-bold text-slate-800 block">{t('det.cd.reportedBy')}</span>
+              <span>{complaint.user?.name || t('det.cd.registeredCitizen')}</span>
             </div>
           </div>
         </div>
@@ -268,7 +270,7 @@ export const CommunityComplaintDetail: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-cyber-blue" />
-              Original Complaint Photo Evidence
+              {t('det.cd.origPhoto')}
             </h3>
             <a
               href={originalPhotoUrl}
@@ -276,7 +278,7 @@ export const CommunityComplaintDetail: React.FC = () => {
               rel="noreferrer"
               className="text-xs font-bold text-cyber-blue hover:underline inline-flex items-center gap-1"
             >
-              View Full Image <ExternalLink className="w-3 h-3" />
+              {t('det.cd.viewFull')} <ExternalLink className="w-3 h-3" />
             </a>
           </div>
           <div className="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 max-h-96 flex items-center justify-center">

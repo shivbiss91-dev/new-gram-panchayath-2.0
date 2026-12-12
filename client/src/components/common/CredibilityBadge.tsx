@@ -16,6 +16,13 @@ import {
   normalizeVerificationStatus,
   VERIFICATION_STATUS_META,
 } from '../../utils/credibility';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const CREDIBILITY_LABEL_KEYS: Record<CredibilityLevel, string> = {
+  HIGH: 'det.vs.COMMUNITY_CORROBORATED.label',
+  MEDIUM: 'det.cred.partial',
+  LOW: 'det.vs.AWAITING_COMMUNITY_INPUT.label',
+};
 
 interface CredibilityBadgeProps {
   credibility?: ComplaintCredibility | null;
@@ -32,6 +39,7 @@ export const VerificationStatusBadge: React.FC<{
   verificationStatus?: GramSureVerificationStatus | string | null;
   size?: 'sm' | 'md';
 }> = ({ verificationStatus, size = 'sm' }) => {
+  const { t } = useLanguage();
   const normalized = normalizeVerificationStatus(verificationStatus);
   const meta = VERIFICATION_STATUS_META[normalized];
 
@@ -49,11 +57,11 @@ export const VerificationStatusBadge: React.FC<{
 
   return (
     <span
-      title={meta.description}
+      title={t(`det.vs.${normalized}.desc`)}
       className={`inline-flex items-center rounded-full border whitespace-nowrap ${meta.bg} ${meta.text} ${meta.border} ${sizeCls}`}
     >
       {icons[normalized]}
-      <span>{meta.label}</span>
+      <span>{t(`det.vs.${normalized}.label`)}</span>
     </span>
   );
 };
@@ -68,6 +76,7 @@ export const CredibilityBadge: React.FC<CredibilityBadgeProps> = ({
   status,
   size = 'sm',
 }) => {
+  const { t } = useLanguage();
   if (verificationStatus) {
     return <VerificationStatusBadge verificationStatus={verificationStatus} size={size} />;
   }
@@ -107,6 +116,17 @@ export const CredibilityBadge: React.FC<CredibilityBadgeProps> = ({
   };
 
   const cfg = configs[resolved.level];
+
+  // Rebuild the tooltip from the signals so it follows the chosen language.
+  const signals: string[] = [
+    resolved.voteCount > 0
+      ? t(resolved.voteCount === 1 ? 'det.cred.responses.one' : 'det.cred.responses.many', {
+          count: resolved.voteCount,
+        })
+      : t('det.cred.noResponses'),
+  ];
+  if (resolved.hasPhoto) signals.push(t('det.cred.photo'));
+  if (resolved.hasGps) signals.push(t('det.cred.gps'));
   const sizeCls =
     size === 'md'
       ? 'text-xs px-2.5 py-1 gap-1.5 font-semibold'
@@ -114,11 +134,11 @@ export const CredibilityBadge: React.FC<CredibilityBadgeProps> = ({
 
   return (
     <span
-      title={resolved.summary}
+      title={signals.join(' • ')}
       className={`inline-flex items-center rounded-full border whitespace-nowrap ${cfg.bg} ${cfg.text} ${cfg.border} ${sizeCls}`}
     >
       {cfg.icon}
-      <span>{resolved.label}</span>
+      <span>{t(CREDIBILITY_LABEL_KEYS[resolved.level])}</span>
     </span>
   );
 };

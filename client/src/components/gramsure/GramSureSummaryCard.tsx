@@ -19,6 +19,7 @@ import {
   VERIFICATION_STATUS_META,
 } from '../../utils/credibility';
 import { VerificationStatusBadge } from '../common/CredibilityBadge';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface GramSureSummaryCardProps {
   complaint: Complaint;
@@ -31,6 +32,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
   compact = false,
   showLegendToggle = true,
 }) => {
+  const { t } = useLanguage();
   const [legendOpen, setLegendOpen] = useState(false);
 
   const summary: GramSureSummary = complaint.gramSureSummary || {
@@ -63,7 +65,6 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
   const statusKey = normalizeVerificationStatus(
     complaint.verificationStatus || summary.verificationStatus
   );
-  const statusMeta = VERIFICATION_STATUS_META[statusKey];
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card p-4 sm:p-5 space-y-4">
@@ -72,10 +73,10 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-cyber-blue" />
             <h3 className="text-sm font-extrabold text-slate-900">
-              GramSure Verification & Corroboration Summary
+              {t('det.gs.title')}
             </h3>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">{statusMeta.description}</p>
+          <p className="text-xs text-slate-500 mt-0.5">{t(`det.vs.${statusKey}.desc`)}</p>
         </div>
         <VerificationStatusBadge verificationStatus={statusKey} size="md" />
       </div>
@@ -85,7 +86,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
         <div className="p-3 rounded-xl bg-cyan-50/70 border border-cyan-100">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyber-blue">
             <Users className="w-3.5 h-3.5" />
-            <span>Face This Too</span>
+            <span>{t('det.gs.faceThisToo')}</span>
           </div>
           <div className="text-lg font-extrabold text-slate-900 mt-1">
             {summary.counts.I_FACE_THIS_TOO}
@@ -95,7 +96,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
         <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
             <Eye className="w-3.5 h-3.5" />
-            <span>Seen Issue</span>
+            <span>{t('det.gs.seenIssue')}</span>
           </div>
           <div className="text-lg font-extrabold text-slate-900 mt-1">
             {summary.counts.I_HAVE_SEEN_THIS_ISSUE}
@@ -105,7 +106,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
             <Home className="w-3.5 h-3.5" />
-            <span>Live Nearby</span>
+            <span>{t('det.gs.liveNearby')}</span>
           </div>
           <div className="text-lg font-extrabold text-slate-900 mt-1">
             {summary.counts.I_LIVE_NEARBY}
@@ -115,7 +116,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
         <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800">
             <FileCheck2 className="w-3.5 h-3.5" />
-            <span>Supporting Evidence</span>
+            <span>{t('det.gs.evidence')}</span>
           </div>
           <div className="text-lg font-extrabold text-slate-900 mt-1">
             {summary.supportingEvidenceCount}
@@ -133,7 +134,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
           }`}
         >
           <Camera className="w-3.5 h-3.5" />
-          {summary.hasOriginalPhoto ? 'Original Photo Attached' : 'No Initial Photo'}
+          {summary.hasOriginalPhoto ? t('det.gs.photoYes') : t('det.gs.photoNo')}
         </span>
 
         <span
@@ -145,17 +146,19 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
         >
           <MapPin className="w-3.5 h-3.5" />
           {summary.hasOriginalGps || summary.hasEvidenceWithGps
-            ? 'GPS Coordinates Recorded'
-            : 'GPS Optional / Not Recorded'}
+            ? t('det.gs.gpsYes')
+            : t('det.gs.gpsNo')}
         </span>
 
         {summary.legacyCount > 0 && (
           <span
-            title="Preserved community confirmation votes recorded before structured corroboration."
+            title={t('det.gs.legacyTitle')}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-slate-100 text-slate-700 border-slate-200 font-medium"
           >
             <Info className="w-3.5 h-3.5" />
-            {summary.legacyCount} migrated prior vote{summary.legacyCount === 1 ? '' : 's'}
+            {t(summary.legacyCount === 1 ? 'det.gs.legacy.one' : 'det.gs.legacy.many', {
+              count: summary.legacyCount,
+            })}
           </span>
         )}
       </div>
@@ -164,10 +167,8 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 leading-relaxed flex items-start gap-2">
         <Info className="w-4 h-4 text-cyber-blue flex-shrink-0 mt-0.5" />
         <span>
-          <strong className="text-slate-800">Transparency Policy:</strong> Community responses
-          measure how many residents experience or observe this issue. Popularity does not
-          automatically prove truth, and complaints with zero or few responses are never rejected or
-          hidden without official review.
+          <strong className="text-slate-800">{t('det.gs.policyTitle')}</strong>{' '}
+          {t('det.gs.policyBody')}
         </span>
       </div>
 
@@ -180,7 +181,7 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyber-blue hover:underline"
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>How GramSure Verification Thresholds Work</span>
+            <span>{t('det.gs.howThresholds')}</span>
             {legendOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
@@ -190,18 +191,20 @@ export const GramSureSummaryCard: React.FC<GramSureSummaryCardProps> = ({
                 const m = VERIFICATION_STATUS_META[key];
                 return (
                   <div key={key} className={`p-2.5 rounded-xl border ${m.bg} ${m.border}`}>
-                    <p className={`font-bold ${m.text}`}>{m.label}</p>
-                    <p className="text-slate-700 mt-0.5">{m.description}</p>
+                    <p className={`font-bold ${m.text}`}>{t(`det.vs.${key}.label`)}</p>
+                    <p className="text-slate-700 mt-0.5">{t(`det.vs.${key}.desc`)}</p>
                   </div>
                 );
               })}
               <div className="sm:col-span-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">
-                Active thresholds: <strong>{summary.thresholds.corroboratedMinResponses}+</strong>{' '}
-                corroborations (or{' '}
-                <strong>{summary.thresholds.corroboratedWithEvidenceMinResponses}+</strong> with
-                supporting evidence) mark an issue <em>Community Corroborated</em>;{' '}
-                <strong>{summary.thresholds.fieldReviewEscalationResponses}+</strong> responses or
-                an Admin assignment trigger <em>Field Verification Required</em>.
+                {t('det.gs.th.intro')} <em>{t('det.vs.COMMUNITY_CORROBORATED.label')}</em> —{' '}
+                <strong>{summary.thresholds.corroboratedMinResponses}+</strong>{' '}
+                {t('det.gs.th.responses')}, {t('det.gs.th.or')}{' '}
+                <strong>{summary.thresholds.corroboratedWithEvidenceMinResponses}+</strong>{' '}
+                {t('det.gs.th.withEvidence')};{' '}
+                <em>{t('det.vs.FIELD_VERIFICATION_REQUIRED.label')}</em> —{' '}
+                <strong>{summary.thresholds.fieldReviewEscalationResponses}+</strong>{' '}
+                {t('det.gs.th.responses')} {t('det.gs.th.or')} {t('det.gs.th.adminAssign')}.
               </div>
             </div>
           )}
