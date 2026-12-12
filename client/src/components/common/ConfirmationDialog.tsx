@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button } from './Button';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface ConfirmationDialogProps {
   isOpen: boolean;
@@ -18,13 +19,14 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   isOpen,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   variant = 'primary',
   isLoading = false,
   onConfirm,
   onCancel,
 }) => {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   return (
@@ -51,6 +53,7 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
             onClick={onCancel}
             disabled={isLoading}
             className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+            aria-label={t('action.close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -65,7 +68,7 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
             onClick={onCancel}
             disabled={isLoading}
           >
-            {cancelText}
+            {cancelText ?? t('action.cancel')}
           </Button>
           <Button
             type="button"
@@ -73,7 +76,7 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
             isLoading={isLoading}
             onClick={onConfirm}
           >
-            {confirmText}
+            {confirmText ?? t('action.confirm')}
           </Button>
         </div>
       </div>

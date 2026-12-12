@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, X, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface FileUploadProps {
   onFileSelect: (file: File | null) => void;
@@ -12,7 +13,9 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   selectedFile,
   error: externalError,
 }) => {
+  const { t } = useLanguage();
   const [dragActive, setDragActive] = useState(false);
+  // Holds a translation key so the message follows language changes.
   const [internalError, setInternalError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -24,12 +27,12 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     setInternalError(null);
 
     if (!allowedTypes.includes(file.type.toLowerCase())) {
-      setInternalError('Invalid file format. Please upload a JPG, JPEG, PNG, or WEBP image.');
+      setInternalError('sub.upload.invalidType');
       return;
     }
 
     if (file.size > maxSizeBytes) {
-      setInternalError('File is too large. Maximum allowed size is 5MB.');
+      setInternalError('sub.upload.tooLarge');
       return;
     }
 
@@ -73,7 +76,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     }
   };
 
-  const displayError = externalError || internalError;
+  const displayError = externalError || (internalError ? t(internalError) : null);
 
   return (
     <div className="w-full">
@@ -90,7 +93,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           <div className="w-24 h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 relative group">
             <img
               src={previewUrl || ''}
-              alt="Complaint evidence preview"
+              alt={t('sub.upload.previewAlt')}
               className="w-full h-full object-cover"
             />
           </div>
@@ -99,11 +102,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             <div className="flex items-center gap-2 justify-center sm:justify-start">
               <ImageIcon className="w-4 h-4 text-cyber-blue" />
               <p className="text-sm font-bold text-slate-800 truncate">
-                {selectedFile?.name || 'Attached photo'}
+                {selectedFile?.name || t('sub.upload.attachedPhoto')}
               </p>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              {selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''} • Image attached
+              {selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''} • {t('sub.upload.imageAttached')}
             </p>
           </div>
 
@@ -113,7 +116,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Remove</span>
+            <span>{t('sub.upload.remove')}</span>
           </button>
         </div>
       ) : (
@@ -133,10 +136,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             <UploadCloud className="w-6 h-6 text-cyber-blue" />
           </div>
           <p className="text-sm font-bold text-slate-800">
-            Click to upload complaint photo, or drag & drop
+            {t('sub.upload.prompt')}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            JPG, PNG, or WEBP (Max 5MB)
+            {t('sub.upload.hint')}
           </p>
         </div>
       )}
