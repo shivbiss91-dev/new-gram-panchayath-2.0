@@ -1,6 +1,7 @@
 import {
   ApiResponse,
   Complaint,
+  ComplaintCategory,
   ComplaintPriority,
   CorroborationResponseType,
   FieldInspectionItem,
@@ -673,4 +674,28 @@ export const notificationApi = {
       },
       () => mockService.markAllNotificationsRead()
     ),
+};
+
+// 7. AI photo analysis (optional; enabled only when the server has Claude credentials)
+export interface AiPhotoAnalysis {
+  is_civic_issue: boolean;
+  detected_subject: string;
+  matches_category: boolean;
+  suggested_category: ComplaintCategory;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  summary: string;
+  suggested_title: string;
+  suggested_description: string;
+  safety_warning: string;
+}
+
+export const aiApi = {
+  getStatus: () =>
+    request<{ enabled: boolean; model: string | null }>('/ai/status', {}, async () => ({
+      success: true,
+      data: { enabled: false, model: null },
+    })),
+
+  analyzePhoto: (formData: FormData) =>
+    request<AiPhotoAnalysis>('/ai/analyze-photo', { method: 'POST', body: formData }),
 };

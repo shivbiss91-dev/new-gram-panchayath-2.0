@@ -4,11 +4,9 @@ import { complaintApi } from '../../services/api';
 import { ComplaintCategory, Complaint } from '../../types';
 import { useToast } from '../../context/ToastContext';
 import {
-  MapPin,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Navigation,
   Image as ImageIcon,
   Check,
   ShieldCheck,
@@ -20,6 +18,8 @@ import { FileUpload } from '../../components/common/FileUpload';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { LocationPicker } from '../../components/location/LocationPicker';
+import { PhotoCheckPanel } from '../../components/ai/PhotoCheckPanel';
 
 const STEPS = [
   { num: 1, titleKey: 'sub.wizard.step1Name' },
@@ -58,7 +58,6 @@ export const SubmitComplaintPage: React.FC = () => {
   const [longitude, setLongitude] = useState<string>('');
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const [isLocating, setIsLocating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedComplaint, setSubmittedComplaint] = useState<Complaint | null>(null);
   const [similarComplaints, setSimilarComplaints] = useState<Complaint[]>([]);
@@ -118,29 +117,6 @@ export const SubmitComplaintPage: React.FC = () => {
     } finally {
       setVotingId(null);
     }
-  };
-
-  // GPS auto-detection
-  const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
-      toastError(t('sub.toast.gpsUnsupported'));
-      return;
-    }
-
-    setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6));
-        setLongitude(pos.coords.longitude.toFixed(6));
-        setIsLocating(false);
-        success(t('sub.toast.gpsSuccess'));
-      },
-      (err) => {
-        setIsLocating(false);
-        toastError(t(err.code === err.PERMISSION_DENIED ? 'sub.toast.gpsDenied' : 'sub.toast.gpsFailed'));
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
   };
 
   // Step 1 validation
@@ -482,66 +458,17 @@ export const SubmitComplaintPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Address / Landmark */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                {t('sub.form.locationLabel')}
-              </label>
-              <div className="relative">
-                <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder={t('sub.form.locationPlaceholder')}
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            {/* GPS coordinates & Auto-detect button */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-slate-800 block">
-                    {t('sub.gps.title')}
-                  </span>
-                  <span className="text-[11px] text-slate-400 block">
-                    {t('sub.gps.desc')}
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  isLoading={isLocating}
-                  onClick={handleDetectLocation}
-                  leftIcon={<Navigation className="w-3.5 h-3.5 text-cyber-blue" />}
-                >
-                  {t('sub.gps.useMyLocation')}
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <input
-                  type="number"
-                  step="any"
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value)}
-                  placeholder={t('sub.gps.latPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
-                />
-                <input
-                  type="number"
-                  step="any"
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value)}
-                  placeholder={t('sub.gps.lngPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
-                />
-              </div>
-            </div>
+            {/* Exact location: high-accuracy GPS, place name and map */}
+            <LocationPicker
+              location={location}
+              onLocationChange={setLocation}
+              latitude={latitude}
+              longitude={longitude}
+              onCoordinatesChange={(lat, lng) => {
+                setLatitude(lat);
+                setLongitude(lng);
+              }}
+            />
 
             {/* Photo Upload */}
             <div>
@@ -552,6 +479,26 @@ export const SubmitComplaintPage: React.FC = () => {
                 selectedFile={imageFile}
                 onFileSelect={(file) => setImageFile(file)}
               />
+              {imageFile && (
+                <div className="mt-3">
+                  <PhotoCheckPanel
+                    file={imageFile}
+                    category={category}
+                    title={title}
+                    description={description}
+                    onCategoryChange={(cat) => {
+                      setCategory(cat);
+                      success(t('photo.categoryChanged', { category: t(`category.${cat}`) }));
+                    }}
+                    onApplySuggestion={(newTitle, newDescription) => {
+                      setTitle(newTitle.slice(0, 150));
+                      setDescription(newDescription.slice(0, 2000));
+                      success(t('photo.ai.applied'));
+                    }}
+                    onRemovePhoto={() => setImageFile(null)}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}

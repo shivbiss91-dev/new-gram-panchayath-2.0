@@ -13,6 +13,7 @@ import complaintRoutes from './routes/complaint.routes';
 import adminRoutes from './routes/admin.routes';
 import staffRoutes from './routes/staff.routes';
 import notificationRoutes from './routes/notification.routes';
+import aiRoutes from './routes/ai.routes';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -45,6 +46,7 @@ app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Health check endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
