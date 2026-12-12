@@ -24,8 +24,10 @@ import { PriorityBadge } from '../../components/common/PriorityBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { CardSkeleton, TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const CitizenDashboard: React.FC = () => {
+  const { t, lang } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -56,10 +58,10 @@ export const CitizenDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Hello, {user?.name || 'Citizen'}!
+            {t('sub.dash.hello', { name: user?.name || t('sub.dash.citizen') })}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Here's what's happening with your civic grievances and Gram Panchayat requests.
+            {t('sub.dash.subtitle')}
           </p>
         </div>
 
@@ -69,7 +71,7 @@ export const CitizenDashboard: React.FC = () => {
             leftIcon={<PlusCircle className="w-4 h-4" />}
             className="shadow-cyber-sm hover:shadow-cyber-glow"
           >
-            Submit Complaint
+            {t('nav.submitComplaint')}
           </Button>
         </Link>
       </div>
@@ -78,24 +80,24 @@ export const CitizenDashboard: React.FC = () => {
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-cyber-deep via-cyber-dark to-slate-900 text-white p-6 sm:p-8 border border-cyber-cyan/20 shadow-xl">
         <div className="relative z-10 max-w-xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyber-cyan/15 text-cyber-cyan text-xs font-semibold border border-cyber-cyan/30">
-            <span>Community Civic Action</span>
+            <span>{t('sub.dash.bannerTag')}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
-            Make a Difference in Your Ward
+            {t('sub.dash.bannerTitle')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Spotted a broken water pipe, dead street light, or road pothole? Report an issue now and help build a safer, cleaner Gram Panchayat.
+            {t('sub.dash.bannerDesc')}
           </p>
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <Link to="/citizen/complaints/new">
               <Button size="sm" variant="primary">
-                <span>File a Grievance Now</span>
+                <span>{t('sub.dash.fileNow')}</span>
                 <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
             </Link>
             <Link to="/citizen/community">
               <Button size="sm" variant="outline" className="border-cyber-cyan/40 text-cyber-cyan hover:bg-cyber-cyan/10">
-                <span>Confirm Community Issues</span>
+                <span>{t('sub.dash.confirmCommunity')}</span>
               </Button>
             </Link>
           </div>
@@ -111,30 +113,30 @@ export const CitizenDashboard: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Total Complaints"
+            title={t('sub.dash.statTotal')}
             value={total}
-            subtitle="Grievances registered by you"
+            subtitle={t('sub.dash.statTotalSub')}
             icon={<ClipboardList className="w-5 h-5" />}
             gradient="cyan"
           />
           <StatCard
-            title="Pending Review"
+            title={t('sub.dash.statPending')}
             value={pending}
-            subtitle="Under preliminary inspection"
+            subtitle={t('sub.dash.statPendingSub')}
             icon={<Clock className="w-5 h-5 text-amber-500" />}
             gradient="amber"
           />
           <StatCard
-            title="In Progress"
+            title={t('status.IN_PROGRESS')}
             value={inProgress}
-            subtitle="Field teams actively fixing"
+            subtitle={t('sub.dash.statInProgressSub')}
             icon={<RefreshCw className="w-5 h-5 text-cyber-blue" />}
             gradient="blue"
           />
           <StatCard
-            title="Resolved"
+            title={t('status.RESOLVED')}
             value={resolved}
-            subtitle="Completed & certified repairs"
+            subtitle={t('sub.dash.statResolvedSub')}
             icon={<CheckCircle2 className="w-5 h-5 text-emerald-500" />}
             gradient="emerald"
           />
@@ -144,7 +146,7 @@ export const CitizenDashboard: React.FC = () => {
       {/* 4. Quick Actions */}
       <div>
         <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">
-          Quick Actions
+          {t('sub.dash.quickActions')}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <Link
@@ -154,8 +156,8 @@ export const CitizenDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyber-blue flex items-center justify-center mx-auto mb-2 group-hover:scale-110 transition-transform">
               <PlusCircle className="w-5 h-5" />
             </div>
-            <span className="text-xs font-bold text-slate-800 block">Submit Complaint</span>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Register new issue</span>
+            <span className="text-xs font-bold text-slate-800 block">{t('nav.submitComplaint')}</span>
+            <span className="text-[10px] text-slate-400 block mt-0.5">{t('sub.dash.qaSubmitSub')}</span>
           </Link>
 
           <Link
@@ -165,8 +167,8 @@ export const CitizenDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-110 transition-transform">
               <Search className="w-5 h-5" />
             </div>
-            <span className="text-xs font-bold text-slate-800 block">Track Status</span>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Search by GP ID</span>
+            <span className="text-xs font-bold text-slate-800 block">{t('sub.dash.qaTrack')}</span>
+            <span className="text-[10px] text-slate-400 block mt-0.5">{t('sub.dash.qaTrackSub')}</span>
           </Link>
 
           <Link
@@ -176,8 +178,8 @@ export const CitizenDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-110 transition-transform">
               <ClipboardList className="w-5 h-5" />
             </div>
-            <span className="text-xs font-bold text-slate-800 block">My Complaints</span>
-            <span className="text-[10px] text-slate-400 block mt-0.5">View full history</span>
+            <span className="text-xs font-bold text-slate-800 block">{t('nav.myComplaints')}</span>
+            <span className="text-[10px] text-slate-400 block mt-0.5">{t('sub.dash.qaHistorySub')}</span>
           </Link>
 
           <Link
@@ -187,8 +189,8 @@ export const CitizenDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto mb-2 group-hover:scale-110 transition-transform">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <span className="text-xs font-bold text-slate-800 block">My Profile</span>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Update ward address</span>
+            <span className="text-xs font-bold text-slate-800 block">{t('sub.dash.qaProfile')}</span>
+            <span className="text-[10px] text-slate-400 block mt-0.5">{t('sub.dash.qaProfileSub')}</span>
           </Link>
         </div>
       </div>
@@ -197,14 +199,14 @@ export const CitizenDashboard: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Recent Complaints</h3>
-            <p className="text-xs text-slate-500">Your latest logged grievances</p>
+            <h3 className="text-base font-bold text-slate-900">{t('sub.dash.recentTitle')}</h3>
+            <p className="text-xs text-slate-500">{t('sub.dash.recentSub')}</p>
           </div>
           <Link
             to="/citizen/complaints"
             className="text-xs font-bold text-cyber-blue hover:underline flex items-center gap-1"
           >
-            <span>View All</span>
+            <span>{t('sub.dash.viewAll')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -213,9 +215,9 @@ export const CitizenDashboard: React.FC = () => {
           <TableSkeleton rows={4} />
         ) : complaints.length === 0 ? (
           <EmptyState
-            title="No complaints yet"
-            description="You haven't submitted any complaints yet. Whenever you notice a civic issue, report it right away!"
-            actionText="Submit Your First Complaint"
+            title={t('sub.dash.emptyTitle')}
+            description={t('sub.dash.emptyDesc')}
+            actionText={t('sub.dash.emptyAction')}
             onAction={() => navigate('/citizen/complaints/new')}
           />
         ) : (
@@ -223,14 +225,14 @@ export const CitizenDashboard: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-3">Complaint ID</th>
-                  <th className="py-3 px-3">Priority</th>
-                  <th className="py-3 px-3">Category</th>
-                  <th className="py-3 px-3">Issue Title</th>
-                  <th className="py-3 px-3">Location</th>
-                  <th className="py-3 px-3">Date</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right">Action</th>
+                  <th className="py-3 px-3">{t('sub.field.complaintId')}</th>
+                  <th className="py-3 px-3">{t('sub.field.priority')}</th>
+                  <th className="py-3 px-3">{t('sub.field.category')}</th>
+                  <th className="py-3 px-3">{t('sub.field.issueTitle')}</th>
+                  <th className="py-3 px-3">{t('sub.field.location')}</th>
+                  <th className="py-3 px-3">{t('sub.field.date')}</th>
+                  <th className="py-3 px-3">{t('sub.field.status')}</th>
+                  <th className="py-3 px-3 text-right">{t('sub.field.action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -252,7 +254,7 @@ export const CitizenDashboard: React.FC = () => {
                       {c.location}
                     </td>
                     <td className="py-3.5 px-3 text-slate-500">
-                      {new Date(c.submittedAt).toLocaleDateString(undefined, {
+                      {new Date(c.submittedAt).toLocaleDateString(`${lang}-IN`, {
                         month: 'short',
                         day: 'numeric',
                       })}
@@ -264,7 +266,7 @@ export const CitizenDashboard: React.FC = () => {
                       <Link to={`/citizen/complaints/${c.id}`}>
                         <Button variant="outline" size="sm" className="text-[11px] py-1 px-2.5">
                           <Eye className="w-3.5 h-3.5 mr-1" />
-                          View
+                          {t('sub.field.view')}
                         </Button>
                       </Link>
                     </td>

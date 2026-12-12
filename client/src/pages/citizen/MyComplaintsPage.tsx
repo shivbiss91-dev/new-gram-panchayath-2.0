@@ -17,16 +17,21 @@ import { CategoryBadge } from '../../components/common/CategoryBadge';
 import { Pagination } from '../../components/common/Pagination';
 import { TableSkeleton } from '../../components/common/SkeletonLoader';
 import { EmptyState } from '../../components/common/EmptyState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
+// Labels are translation keys; values stay as the English API values.
 const STATUS_FILTERS = [
-  { label: 'All', value: 'ALL' },
-  { label: 'Pending', value: 'SUBMITTED' },
-  { label: 'Under Review', value: 'UNDER_REVIEW' },
-  { label: 'Assigned', value: 'ASSIGNED' },
-  { label: 'In Progress', value: 'IN_PROGRESS' },
-  { label: 'Resolved', value: 'RESOLVED' },
-  { label: 'Rejected', value: 'REJECTED' },
+  { labelKey: 'sub.my.filterAll', value: 'ALL' },
+  { labelKey: 'sub.my.filterPending', value: 'SUBMITTED' },
+  { labelKey: 'status.UNDER_REVIEW', value: 'UNDER_REVIEW' },
+  { labelKey: 'status.ASSIGNED', value: 'ASSIGNED' },
+  { labelKey: 'status.IN_PROGRESS', value: 'IN_PROGRESS' },
+  { labelKey: 'status.RESOLVED', value: 'RESOLVED' },
+  { labelKey: 'status.REJECTED', value: 'REJECTED' },
 ];
+
+// Sentinel stored in error state when there is no server message, translated at render.
+const LOAD_ERROR_KEY = 'sub.my.loadError';
 
 const CATEGORY_FILTERS = [
   'ALL',
@@ -40,6 +45,7 @@ const CATEGORY_FILTERS = [
 ];
 
 export const MyComplaintsPage: React.FC = () => {
+  const { t, tValue, lang } = useLanguage();
   const navigate = useNavigate();
 
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -78,10 +84,10 @@ export const MyComplaintsPage: React.FC = () => {
           setPagination(res.pagination);
         }
       } else {
-        setError(res.message || 'Unable to retrieve your complaints.');
+        setError(res.message || LOAD_ERROR_KEY);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load your complaints. Please try again.');
+      setError(err.message || LOAD_ERROR_KEY);
     } finally {
       setIsLoading(false);
     }
@@ -118,10 +124,10 @@ export const MyComplaintsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            My Complaints History
+            {t('sub.my.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Track, filter, and review all civic problems logged under your account.
+            {t('sub.my.subtitle')}
           </p>
         </div>
 
@@ -131,7 +137,7 @@ export const MyComplaintsPage: React.FC = () => {
             leftIcon={<PlusCircle className="w-4 h-4" />}
             className="shadow-cyber-sm"
           >
-            Submit New Complaint
+            {t('sub.my.submitNew')}
           </Button>
         </Link>
       </div>
@@ -145,14 +151,14 @@ export const MyComplaintsPage: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by ID (GP-2026-...), title, location, category..."
+              placeholder={t('sub.my.searchPlaceholder')}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
             <select
-              aria-label="Filter by Priority"
+              aria-label={t('sub.my.filterPriority')}
               value={selectedPriority}
               onChange={(e) => {
                 setSelectedPriority(e.target.value);
@@ -160,13 +166,14 @@ export const MyComplaintsPage: React.FC = () => {
               }}
               className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             >
-              <option value="ALL">All Priorities</option>
-              <option value="HIGH">High Priority</option>
-              <option value="MEDIUM">Medium Priority</option>
-              <option value="LOW">Low Priority</option>
+              <option value="ALL">{t('sub.my.allPriorities')}</option>
+              <option value="HIGH">{t('priority.HIGH_full')}</option>
+              <option value="MEDIUM">{t('priority.MEDIUM_full')}</option>
+              <option value="LOW">{t('priority.LOW_full')}</option>
             </select>
 
             <select
+              aria-label={t('sub.my.filterCategory')}
               value={selectedCategory}
               onChange={(e) => {
                 setSelectedCategory(e.target.value);
@@ -174,16 +181,16 @@ export const MyComplaintsPage: React.FC = () => {
               }}
               className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
             >
-              <option value="ALL">All Categories</option>
+              <option value="ALL">{t('sub.my.allCategories')}</option>
               {CATEGORY_FILTERS.filter((c) => c !== 'ALL').map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {tValue('category', c)}
                 </option>
               ))}
             </select>
 
             <Button type="submit" size="sm" variant="secondary">
-              Search
+              {t('action.search')}
             </Button>
 
             {hasActiveFilters && (
@@ -194,7 +201,7 @@ export const MyComplaintsPage: React.FC = () => {
                 onClick={handleClearFilters}
                 leftIcon={<X className="w-3.5 h-3.5" />}
               >
-                Clear
+                {t('sub.my.clear')}
               </Button>
             )}
           </div>
@@ -203,7 +210,7 @@ export const MyComplaintsPage: React.FC = () => {
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs border-t border-slate-100 pt-3">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-2 flex-shrink-0">
-            Status:
+            {t('sub.my.statusLabel')}
           </span>
           {STATUS_FILTERS.map((tab) => {
             const isActive = selectedStatus === tab.value;
@@ -221,7 +228,7 @@ export const MyComplaintsPage: React.FC = () => {
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             );
           })}
@@ -237,8 +244,10 @@ export const MyComplaintsPage: React.FC = () => {
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-bold text-rose-900">Failed to Load Complaints</h3>
-                <p className="text-xs text-rose-700 mt-0.5">{error}</p>
+                <h3 className="text-sm font-bold text-rose-900">{t('sub.my.loadErrorTitle')}</h3>
+                <p className="text-xs text-rose-700 mt-0.5">
+                  {error === LOAD_ERROR_KEY ? t(LOAD_ERROR_KEY) : error}
+                </p>
               </div>
             </div>
             <Button
@@ -247,18 +256,14 @@ export const MyComplaintsPage: React.FC = () => {
               onClick={fetchComplaints}
               leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
             >
-              Retry
+              {t('sub.my.retry')}
             </Button>
           </div>
         ) : complaints.length === 0 ? (
           <EmptyState
-            title={hasActiveFilters ? 'No complaints match your filters' : 'No complaints recorded yet'}
-            description={
-              hasActiveFilters
-                ? 'Try adjusting your search terms or selecting "All" statuses to broaden your results.'
-                : 'Whenever you see an issue in your village ward, report it using the button below.'
-            }
-            actionText={hasActiveFilters ? 'Reset Filters' : 'Submit a Complaint'}
+            title={t(hasActiveFilters ? 'sub.my.noMatchTitle' : 'sub.my.noneTitle')}
+            description={t(hasActiveFilters ? 'sub.my.noMatchDesc' : 'sub.my.noneDesc')}
+            actionText={t(hasActiveFilters ? 'sub.my.resetFilters' : 'sub.my.submitOne')}
             onAction={hasActiveFilters ? handleClearFilters : () => navigate('/citizen/complaints/new')}
           />
         ) : (
@@ -267,14 +272,14 @@ export const MyComplaintsPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-3">Complaint ID</th>
-                    <th className="py-3 px-3">Priority</th>
-                    <th className="py-3 px-3">Category</th>
-                    <th className="py-3 px-3">Issue Title</th>
-                    <th className="py-3 px-3">Location</th>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Action</th>
+                    <th className="py-3 px-3">{t('sub.field.complaintId')}</th>
+                    <th className="py-3 px-3">{t('sub.field.priority')}</th>
+                    <th className="py-3 px-3">{t('sub.field.category')}</th>
+                    <th className="py-3 px-3">{t('sub.field.issueTitle')}</th>
+                    <th className="py-3 px-3">{t('sub.field.location')}</th>
+                    <th className="py-3 px-3">{t('sub.field.date')}</th>
+                    <th className="py-3 px-3">{t('sub.field.status')}</th>
+                    <th className="py-3 px-3 text-right">{t('sub.field.action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -296,7 +301,7 @@ export const MyComplaintsPage: React.FC = () => {
                         {c.location}
                       </td>
                       <td className="py-3.5 px-3 text-slate-500 whitespace-nowrap">
-                        {new Date(c.submittedAt).toLocaleDateString(undefined, {
+                        {new Date(c.submittedAt).toLocaleDateString(`${lang}-IN`, {
                           month: 'short',
                           day: 'numeric',
                           year: 'numeric',
@@ -309,7 +314,7 @@ export const MyComplaintsPage: React.FC = () => {
                         <Link to={`/citizen/complaints/${c.id}`}>
                           <Button variant="outline" size="sm" className="text-[11px] py-1 px-2.5">
                             <Eye className="w-3.5 h-3.5 mr-1" />
-                            View
+                            {t('sub.field.view')}
                           </Button>
                         </Link>
                       </td>

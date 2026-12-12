@@ -19,6 +19,13 @@ import { Button } from '../../components/common/Button';
 import { FileUpload } from '../../components/common/FileUpload';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CategoryBadge } from '../../components/common/CategoryBadge';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const STEPS = [
+  { num: 1, titleKey: 'sub.wizard.step1Name' },
+  { num: 2, titleKey: 'sub.wizard.step2Name' },
+  { num: 3, titleKey: 'sub.wizard.step3Name' },
+];
 
 const CATEGORIES: ComplaintCategory[] = [
   'Road Issues',
@@ -34,6 +41,7 @@ export const SubmitComplaintPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
 
   const preselectedCategory = (searchParams.get('category') as ComplaintCategory) || 'Road Issues';
 
@@ -91,7 +99,7 @@ export const SubmitComplaintPage: React.FC = () => {
     try {
       const res = await complaintApi.toggleVote(complaintId);
       if (res.success && res.data) {
-        success(res.message || 'Confirmation recorded!');
+        success(t(res.data.voted ? 'sub.toast.confirmRecorded' : 'sub.toast.confirmRemoved'));
         setSimilarComplaints((prev) =>
           prev.map((item) =>
             item.id === complaintId
@@ -106,7 +114,7 @@ export const SubmitComplaintPage: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toastError(err.message || 'Unable to confirm issue.');
+      toastError(err.message || t('sub.toast.confirmFailed'));
     } finally {
       setVotingId(null);
     }
@@ -115,7 +123,7 @@ export const SubmitComplaintPage: React.FC = () => {
   // GPS auto-detection
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
-      toastError('Geolocation is not supported by your browser.');
+      toastError(t('sub.toast.gpsUnsupported'));
       return;
     }
 
@@ -125,11 +133,11 @@ export const SubmitComplaintPage: React.FC = () => {
         setLatitude(pos.coords.latitude.toFixed(6));
         setLongitude(pos.coords.longitude.toFixed(6));
         setIsLocating(false);
-        success('GPS coordinates fetched successfully!');
+        success(t('sub.toast.gpsSuccess'));
       },
       (err) => {
         setIsLocating(false);
-        toastError(`Unable to fetch location: ${err.message}`);
+        toastError(t(err.code === err.PERMISSION_DENIED ? 'sub.toast.gpsDenied' : 'sub.toast.gpsFailed'));
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
@@ -138,11 +146,11 @@ export const SubmitComplaintPage: React.FC = () => {
   // Step 1 validation
   const validateStep1 = () => {
     if (!title.trim() || title.trim().length < 5) {
-      toastError('Title must be at least 5 characters long.');
+      toastError(t('sub.validation.titleMin'));
       return false;
     }
     if (!description.trim() || description.trim().length < 10) {
-      toastError('Description must be at least 10 characters long.');
+      toastError(t('sub.validation.descMin'));
       return false;
     }
     return true;
@@ -151,7 +159,7 @@ export const SubmitComplaintPage: React.FC = () => {
   // Step 2 validation
   const validateStep2 = () => {
     if (!location.trim() || location.trim().length < 4) {
-      toastError('Please specify the location/address of the problem.');
+      toastError(t('sub.validation.locationRequired'));
       return false;
     }
     return true;
@@ -185,13 +193,13 @@ export const SubmitComplaintPage: React.FC = () => {
 
       const res = await complaintApi.createComplaint(formData);
       if (res.success && res.data) {
-        success('Complaint submitted successfully!');
+        success(t('sub.toast.submitted'));
         setSubmittedComplaint(res.data);
       } else {
-        toastError(res.message || 'Failed to submit complaint.');
+        toastError(res.message || t('sub.toast.submitFailed'));
       }
     } catch (err: any) {
-      toastError(err.message || 'Complaint submission failed.');
+      toastError(err.message || t('sub.toast.submitFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -208,42 +216,42 @@ export const SubmitComplaintPage: React.FC = () => {
 
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              Complaint Registered
+              {t('sub.success.badge')}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-              Complaint Submitted Successfully!
+              {t('sub.success.title')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-2 max-w-md mx-auto">
-              Your grievance has been safely recorded in the Gram Panchayat system. Our field inspection team will review it shortly.
+              {t('sub.success.desc')}
             </p>
           </div>
 
           {/* Details Card */}
           <div className="bg-slate-50 rounded-2xl p-6 border border-slate-200/80 text-left space-y-3">
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <span className="text-xs text-slate-400 font-bold uppercase">Complaint ID</span>
+              <span className="text-xs text-slate-400 font-bold uppercase">{t('sub.field.complaintId')}</span>
               <span className="font-mono text-base font-extrabold text-cyber-blue">
                 {submittedComplaint.complaintNumber}
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <span className="text-xs text-slate-400 font-bold uppercase">Category</span>
+              <span className="text-xs text-slate-400 font-bold uppercase">{t('sub.field.category')}</span>
               <CategoryBadge category={submittedComplaint.category} size="sm" />
             </div>
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <span className="text-xs text-slate-400 font-bold uppercase">Priority</span>
+              <span className="text-xs text-slate-400 font-bold uppercase">{t('sub.field.priority')}</span>
               <span className="text-xs font-semibold text-slate-600 bg-slate-200/60 px-2.5 py-0.5 rounded-full">
-                Assigned by Admin Triage
+                {t('sub.success.priorityPending')}
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <span className="text-xs text-slate-400 font-bold uppercase">Issue Title</span>
+              <span className="text-xs text-slate-400 font-bold uppercase">{t('sub.field.issueTitle')}</span>
               <span className="text-xs font-bold text-slate-800 truncate max-w-[250px]">
                 {submittedComplaint.title}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-400 font-bold uppercase">Initial Status</span>
+              <span className="text-xs text-slate-400 font-bold uppercase">{t('sub.success.initialStatus')}</span>
               <StatusBadge status={submittedComplaint.status} size="sm" />
             </div>
           </div>
@@ -251,14 +259,14 @@ export const SubmitComplaintPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Link to={`/citizen/complaints/${submittedComplaint.id}`}>
               <Button size="lg" variant="primary">
-                <span>View Full Details</span>
+                <span>{t('sub.success.viewDetails')}</span>
                 <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
             </Link>
 
             <Link to={`/track?id=${submittedComplaint.complaintNumber}`}>
               <Button size="lg" variant="outline">
-                <span>Track Complaint</span>
+                <span>{t('nav.trackComplaint')}</span>
               </Button>
             </Link>
           </div>
@@ -272,21 +280,17 @@ export const SubmitComplaintPage: React.FC = () => {
       {/* Page Title */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          File a Civic Grievance
+          {t('sub.wizard.pageTitle')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Complete the 3 simple steps below to record your problem with Gram Panchayat administration.
+          {t('sub.wizard.pageSubtitle')}
         </p>
       </div>
 
       {/* Stepper Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div className="grid grid-cols-3 gap-2">
-          {[
-            { num: 1, title: 'Basic Details' },
-            { num: 2, title: 'Location & Photo' },
-            { num: 3, title: 'Review & Submit' },
-          ].map((s) => {
+          {STEPS.map((s) => {
             const isDone = s.num < step;
             const isCurrent = s.num === step;
             return (
@@ -311,7 +315,7 @@ export const SubmitComplaintPage: React.FC = () => {
                 >
                   {isDone ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : s.num}
                 </div>
-                <span className="text-xs truncate hidden sm:inline">{s.title}</span>
+                <span className="text-xs truncate hidden sm:inline">{t(s.titleKey)}</span>
               </div>
             );
           })}
@@ -324,16 +328,16 @@ export const SubmitComplaintPage: React.FC = () => {
         {step === 1 && (
           <div className="space-y-6 animate-in fade-in duration-150">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Step 1: Basic Details</h3>
+              <h3 className="text-lg font-bold text-slate-900">{t('sub.wizard.step1Title')}</h3>
               <p className="text-xs text-slate-500">
-                Categorize your grievance and provide a concise summary.
+                {t('sub.wizard.step1Desc')}
               </p>
             </div>
 
             {/* Category selection */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-2">
-                Complaint Category *
+                {t('sub.form.categoryLabel')}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {CATEGORIES.map((cat) => {
@@ -360,38 +364,38 @@ export const SubmitComplaintPage: React.FC = () => {
             {/* Title */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Complaint Title *
+                {t('sub.form.titleLabel')}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Broken drainage pipe flooding near Primary School"
+                placeholder={t('sub.form.titlePlaceholder')}
                 maxLength={150}
                 required
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan focus:border-transparent"
               />
               <span className="text-[10px] text-slate-400 mt-1 block">
-                {title.length}/150 characters
+                {t('sub.form.titleCount', { count: title.length })}
               </span>
             </div>
 
             {/* Description */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Detailed Description *
+                {t('sub.form.descLabel')}
               </label>
               <textarea
                 rows={5}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the issue in detail: when did it start, exact landmark, impact on villagers, danger level..."
+                placeholder={t('sub.form.descPlaceholder')}
                 maxLength={2000}
                 required
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan focus:border-transparent"
               />
               <span className="text-[10px] text-slate-400 mt-1 block">
-                {description.length}/2000 characters (minimum 10 characters)
+                {t('sub.form.descCount', { count: description.length })}
               </span>
             </div>
 
@@ -403,10 +407,10 @@ export const SubmitComplaintPage: React.FC = () => {
                     <Users className="w-4 h-4 text-cyber-blue flex-shrink-0" />
                     <div>
                       <h4 className="text-xs font-extrabold text-slate-900">
-                        Already Reported in Your Village? Confirm Instead of Duplicating
+                        {t('sub.similar.title')}
                       </h4>
                       <p className="text-[11px] text-slate-500">
-                        More citizen confirmations help the Panchayat Officer verify &amp; prioritize urgent work faster.
+                        {t('sub.similar.desc')}
                       </p>
                     </div>
                   </div>
@@ -414,7 +418,7 @@ export const SubmitComplaintPage: React.FC = () => {
                     to="/citizen/community"
                     className="text-[11px] font-bold text-cyber-blue hover:underline"
                   >
-                    Browse All Community Issues &rarr;
+                    {t('sub.similar.browseAll')} &rarr;
                   </Link>
                 </div>
 
@@ -433,7 +437,7 @@ export const SubmitComplaintPage: React.FC = () => {
                             </span>
                             <StatusBadge status={item.status} size="sm" />
                             <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              {count} {count === 1 ? 'Confirmation' : 'Confirmations'}
+                              {t(count === 1 ? 'sub.similar.confirmationOne' : 'sub.similar.confirmationMany', { count })}
                             </span>
                           </div>
                           <p className="text-xs font-bold text-slate-800 truncate mt-1">
@@ -444,7 +448,7 @@ export const SubmitComplaintPage: React.FC = () => {
 
                         {item.isOwnComplaint ? (
                           <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl flex-shrink-0">
-                            Your Report
+                            {t('sub.similar.yourReport')}
                           </span>
                         ) : (
                           <Button
@@ -456,7 +460,7 @@ export const SubmitComplaintPage: React.FC = () => {
                             leftIcon={<ThumbsUp className="w-3.5 h-3.5" />}
                             className="flex-shrink-0"
                           >
-                            {item.userHasVoted ? `Confirmed (${count})` : `Confirm Issue (${count})`}
+                            {t(item.userHasVoted ? 'sub.similar.confirmed' : 'sub.similar.confirmIssue', { count })}
                           </Button>
                         )}
                       </div>
@@ -472,16 +476,16 @@ export const SubmitComplaintPage: React.FC = () => {
         {step === 2 && (
           <div className="space-y-6 animate-in fade-in duration-150">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Step 2: Location & Evidence</h3>
+              <h3 className="text-lg font-bold text-slate-900">{t('sub.wizard.step2Title')}</h3>
               <p className="text-xs text-slate-500">
-                Help field workers locate the exact site and attach a photo.
+                {t('sub.wizard.step2Desc')}
               </p>
             </div>
 
             {/* Address / Landmark */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Location / Street / Ward Landmark *
+                {t('sub.form.locationLabel')}
               </label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -489,7 +493,7 @@ export const SubmitComplaintPage: React.FC = () => {
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Near Old Hanuman Temple, Ward No. 3, North Shinde Lane"
+                  placeholder={t('sub.form.locationPlaceholder')}
                   required
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyber-cyan focus:border-transparent"
                 />
@@ -501,10 +505,10 @@ export const SubmitComplaintPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold text-slate-800 block">
-                    GPS Coordinates (Optional)
+                    {t('sub.gps.title')}
                   </span>
                   <span className="text-[11px] text-slate-400 block">
-                    Coordinates allow precise dispatch of municipal equipment
+                    {t('sub.gps.desc')}
                   </span>
                 </div>
                 <Button
@@ -515,7 +519,7 @@ export const SubmitComplaintPage: React.FC = () => {
                   onClick={handleDetectLocation}
                   leftIcon={<Navigation className="w-3.5 h-3.5 text-cyber-blue" />}
                 >
-                  Use My Current GPS
+                  {t('sub.gps.useMyLocation')}
                 </Button>
               </div>
 
@@ -525,7 +529,7 @@ export const SubmitComplaintPage: React.FC = () => {
                   step="any"
                   value={latitude}
                   onChange={(e) => setLatitude(e.target.value)}
-                  placeholder="Latitude (e.g. 18.5204)"
+                  placeholder={t('sub.gps.latPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
                 <input
@@ -533,7 +537,7 @@ export const SubmitComplaintPage: React.FC = () => {
                   step="any"
                   value={longitude}
                   onChange={(e) => setLongitude(e.target.value)}
-                  placeholder="Longitude (e.g. 73.8567)"
+                  placeholder={t('sub.gps.lngPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-cyber-cyan"
                 />
               </div>
@@ -542,7 +546,7 @@ export const SubmitComplaintPage: React.FC = () => {
             {/* Photo Upload */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Upload Photo Evidence (Optional but recommended)
+                {t('sub.form.photoLabel')}
               </label>
               <FileUpload
                 selectedFile={imageFile}
@@ -556,40 +560,40 @@ export const SubmitComplaintPage: React.FC = () => {
         {step === 3 && (
           <div className="space-y-6 animate-in fade-in duration-150">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Step 3: Review & Submit</h3>
+              <h3 className="text-lg font-bold text-slate-900">{t('sub.wizard.step3Title')}</h3>
               <p className="text-xs text-slate-500">
-                Please double-check all information before final submission.
+                {t('sub.wizard.step3Desc')}
               </p>
             </div>
 
             <div className="bg-slate-50 rounded-2xl p-6 border border-slate-200/80 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-                <span className="text-xs font-bold text-slate-400 uppercase">Category</span>
+                <span className="text-xs font-bold text-slate-400 uppercase">{t('sub.field.category')}</span>
                 <CategoryBadge category={category} size="md" />
               </div>
 
               <div className="border-b border-slate-200/60 pb-3">
                 <span className="text-xs font-bold text-slate-400 uppercase block mb-1">
-                  Issue Title
+                  {t('sub.field.issueTitle')}
                 </span>
                 <p className="text-sm font-bold text-slate-900">{title}</p>
               </div>
 
               <div className="border-b border-slate-200/60 pb-3">
                 <span className="text-xs font-bold text-slate-400 uppercase block mb-1">
-                  Location
+                  {t('sub.field.location')}
                 </span>
                 <p className="text-xs font-semibold text-slate-700">{location}</p>
                 {(latitude || longitude) && (
                   <span className="text-[11px] text-slate-400 block mt-0.5">
-                    Coordinates: {latitude || '-'}, {longitude || '-'}
+                    {t('sub.review.coordinates')}: {latitude || '-'}, {longitude || '-'}
                   </span>
                 )}
               </div>
 
               <div className="border-b border-slate-200/60 pb-3">
                 <span className="text-xs font-bold text-slate-400 uppercase block mb-1">
-                  Description
+                  {t('sub.field.description')}
                 </span>
                 <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap">
                   {description}
@@ -599,7 +603,7 @@ export const SubmitComplaintPage: React.FC = () => {
               {imageFile && (
                 <div>
                   <span className="text-xs font-bold text-slate-400 uppercase block mb-1">
-                    Attached Evidence
+                    {t('sub.review.attachedPhoto')}
                   </span>
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                     <ImageIcon className="w-4 h-4 text-cyber-blue" />
@@ -612,7 +616,7 @@ export const SubmitComplaintPage: React.FC = () => {
             <div className="p-4 rounded-xl bg-cyan-50 border border-cyber-cyan/30 text-xs text-slate-700 flex items-start gap-2.5">
               <ShieldCheck className="w-5 h-5 text-cyber-blue flex-shrink-0 mt-0.5" />
               <span>
-                By submitting this complaint, you certify that this issue affects public civic services or safety within the Gram Panchayat boundary.
+                {t('sub.review.certify')}
               </span>
             </div>
           </div>
@@ -629,7 +633,7 @@ export const SubmitComplaintPage: React.FC = () => {
               disabled={isSubmitting}
               leftIcon={<ArrowLeft className="w-4 h-4" />}
             >
-              Back
+              {t('action.back')}
             </Button>
           ) : (
             <div />
@@ -643,7 +647,7 @@ export const SubmitComplaintPage: React.FC = () => {
               onClick={handleNext}
               rightIcon={<ArrowRight className="w-4 h-4" />}
             >
-              Continue to Step {step + 1}
+              {t('sub.wizard.continueTo', { step: step + 1 })}
             </Button>
           ) : (
             <Button
@@ -654,7 +658,7 @@ export const SubmitComplaintPage: React.FC = () => {
               onClick={handleSubmit}
               rightIcon={<CheckCircle2 className="w-4 h-4" />}
             >
-              Submit Complaint
+              {t('nav.submitComplaint')}
             </Button>
           )}
         </div>
